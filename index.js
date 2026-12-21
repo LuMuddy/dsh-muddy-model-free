@@ -303,14 +303,6 @@ function createMarvisUi() {
     remove: copyText("移除", "Remove"),
     cancel: copyText("取消", "Cancel"),
     needsRelogin: copyText("登录已过期，需要重新登录", "sign-in expired; sign in again"),
-    detail: copyText(
-      "可登录多个账号；授权会在独立的 Chromium 窗口中完成，不会使用你日常浏览器的登录态。",
-      "You can sign in to several accounts. Authorization opens in an isolated Chromium window and does not use your everyday browser session.",
-    ),
-    detailExpired: copyText(
-      "现有账号的登录令牌都已失效。重新选择 QQ 或微信登录即可。",
-      "Every saved sign-in grant has expired. Choose QQ or WeChat to sign in again.",
-    ),
     modelsNote: copyText(
       "模型的上下文长度和推理档位可在 设置 → 模型 → 腾讯 Marvis 中修改。",
       "Edit model context lengths and reasoning levels in Settings → Models → Tencent Marvis.",
@@ -536,7 +528,6 @@ function marvisView(text, state, models, selectedIds, quotas) {
       phase: "checking",
       status: text.checking,
       badge: text.badgeChecking,
-      detail: text.detail,
       accounts: [],
       actions: [],
     }
@@ -548,7 +539,6 @@ function marvisView(text, state, models, selectedIds, quotas) {
       phase: "connecting",
       status: kind.startsWith("remove:") ? text.removing : kind === "disconnect-all" ? text.signingOut : text.connecting,
       badge: text.badgeBusy,
-      detail: kind.startsWith("remove:") || kind === "disconnect-all" ? undefined : text.detail,
       accounts: views,
       ...(usageSummary ? { usageSummary } : {}),
       ...(usageSummaryPercent === undefined ? {} : { usageSummaryPercent }),
@@ -562,7 +552,6 @@ function marvisView(text, state, models, selectedIds, quotas) {
       phase: "disconnected",
       status: text.disconnected,
       badge: text.badgeDisconnected,
-      detail: text.detail,
       ...(state.error ? { error: String(state.error).slice(0, 800) } : {}),
       accounts: [],
       ...(usageSummary ? { usageSummary } : {}),
@@ -588,7 +577,6 @@ function marvisView(text, state, models, selectedIds, quotas) {
             : copyText("暂时没有可用账号", "No account is currently available")
       : copyText(`已登录 ${accounts.length} 个账号`, `${accounts.length} accounts`),
     badge: allExpired ? (allSignedOut ? text.badgeExpired : copyText("暂不可用", "Unavailable")) : text.badgeConnected,
-    detail: allExpired && allSignedOut ? text.detailExpired : text.detail,
     ...(state.error ? { error: String(state.error).slice(0, 800) } : {}),
     accounts: views,
     ...(usageSummary ? { usageSummary } : {}),
