@@ -1069,7 +1069,8 @@ export function apply(ctx, config) {
     pendingDevices.remember(stateOfUrl(authorizationUrl) || guid, guid)
     const browser = findBrowser()
     if (!browser) throw new Error(
-      "没有找到可用的 Chromium 内核浏览器（Chrome / Edge / Brave 等）。请先安装一个，再重新点击登录。",
+      "没有找到可用的 Chromium 内核浏览器（Chrome / Edge / Brave / Arc 等）。请先安装一个，再重新点击登录；" +
+        "如果已经安装，可设置环境变量 DSH_LOGIN_BROWSER 指向浏览器可执行文件的绝对路径。",
     )
     const result = await openIsolatedLogin({
       browser,

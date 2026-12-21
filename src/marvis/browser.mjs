@@ -210,26 +210,52 @@ export function browserCandidates({ platform = process.platform, env = process.e
     add(list, "夸克浏览器", join(local, "Quark", "Quark.exe"))
     add(list, "Edge", join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"))
     add(list, "Edge", join(pf, "Microsoft", "Edge", "Application", "msedge.exe"))
-    return dedupe(list)
+    return dedupe(withBrowserOverride(list, env))
   }
 
   if (platform === "darwin") {
-    return [
-      ["Chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
-      ["Chromium", "/Applications/Chromium.app/Contents/MacOS/Chromium"],
-      ["Brave", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"],
-      ["Vivaldi", "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi"],
-      ["Edge", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"],
-    ].map(([name, path]) => ({ name, path }))
+    const apps = [
+      ["Chrome", "Google Chrome.app/Contents/MacOS/Google Chrome"],
+      ["Chrome Beta", "Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta"],
+      ["Chrome Canary", "Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary"],
+      ["Chromium", "Chromium.app/Contents/MacOS/Chromium"],
+      ["Brave", "Brave Browser.app/Contents/MacOS/Brave Browser"],
+      ["Vivaldi", "Vivaldi.app/Contents/MacOS/Vivaldi"],
+      ["Edge", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge"],
+      ["Arc", "Arc.app/Contents/MacOS/Arc"],
+    ]
+    const list = []
+    for (const dir of ["/Applications", join(h, "Applications")]) {
+      for (const [name, rel] of apps) add(list, name, join(dir, rel))
+    }
+    return dedupe(withBrowserOverride(list, env))
   }
 
-  return [
+  const list = [
+    ["Chrome", "/usr/bin/google-chrome"],
+    ["Chrome", "/usr/bin/google-chrome-stable"],
+    ["Chrome", "/opt/google/chrome/google-chrome"],
+    ["Chromium", "/usr/bin/chromium"],
+    ["Chromium", "/usr/bin/chromium-browser"],
+    ["Chromium", "/snap/bin/chromium"],
+    ["Brave", "/usr/bin/brave-browser"],
+    ["Brave", "/opt/brave.com/brave/brave-browser"],
+    ["Vivaldi", "/usr/bin/vivaldi"],
+    ["Edge", "/usr/bin/microsoft-edge"],
+    ["Edge", "/usr/bin/microsoft-edge-stable"],
     ["Chrome", join(h, ".config/google-chrome/chrome")],
     ["Chromium", join(h, ".config/chromium/chrome")],
     ["Brave", join(h, ".config/BraveSoftware/Brave-Browser/brave")],
     ["Vivaldi", join(h, ".config/vivaldi/vivaldi")],
     ["Edge", join(h, ".config/microsoft-edge/msedge")],
   ].map(([name, path]) => ({ name, path }))
+  return dedupe(withBrowserOverride(list, env))
+}
+
+function withBrowserOverride(list, env) {
+  const override = String(env.DSH_LOGIN_BROWSER ?? "").trim()
+  if (!override) return list
+  return [{ name: "自定义浏览器", path: override }, ...list]
 }
 
 function dedupe(list) {
@@ -254,9 +280,12 @@ let browserCached = false
  */
 export function findBrowser({ platform = process.platform, env = process.env, exists = existsSync, lookup = registryAppPath } = {}) {
   if (browserCached) return browserCache
-  browserCache = browserCandidates({ platform, env, lookup }).find((b) => exists(b.path)) ?? null
-  browserCached = true
-  return browserCache
+  const found = browserCandidates({ platform, env, lookup }).find((b) => exists(b.path)) ?? null
+  if (found) {
+    browserCache = found
+    browserCached = true
+  }
+  return found
 }
 
 /** 测试用：清掉浏览器缓存 */
@@ -336,12 +365,15 @@ export async function openIsolatedLogin({
       "--exclude-switches=enable-automation",
       `--user-agent=${CHROME_UA}`,
       "--lang=zh-CN",
+      "--remote-allow-origins=*",
       // ⚠ 必须先开 about:blank：钩子（Fetch.enable / setExtraHTTPHeaders）要在
       //   导航**之前**装好，否则首次请求漏过去，拦截永远不触发。
       "about:blank",
     ],
     { stdio: "ignore", windowsHide: false },
   )
+  let spawnError
+  child.on("error", (error) => { spawnError = error })
 
   const cleanup = () => {
     try {
@@ -361,9 +393,12 @@ export async function openIsolatedLogin({
 
   try {
     let pageWs = ""
-    while (Date.now() < deadline) {
+    // A browser that ignores --remote-debugging-port should fail fast instead
+    // of leaving the UI in "waiting for browser" for the whole login timeout.
+    const cdpDeadline = Math.min(deadline, Date.now() + 25_000)
+    while (Date.now() < cdpDeadline) {
       if (signal?.aborted) throw new Error("登录已取消")
-      if (child.exitCode !== null || child.signalCode !== null) throw new Error("登录浏览器已关闭，已取消等待")
+      if (spawnError) throw new Error(`无法启动浏览器：${spawnError.message}`)
       try {
         const pages = await getJson(`http://127.0.0.1:${port}/json/list`, 1000)
         pageWs = pages.find((p) => p.type === "page" && p.webSocketDebuggerUrl)?.webSocketDebuggerUrl ?? ""
@@ -371,12 +406,15 @@ export async function openIsolatedLogin({
       } catch {
         /* 浏览器还没起好 */
       }
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`登录浏览器已关闭，已取消等待（${browser.name}，退出码 ${child.exitCode ?? child.signalCode}）`)
+      }
       await new Promise((r) => setTimeout(r, 300))
     }
     if (!pageWs) {
       throw new Error(
-        "受控浏览器没有打开调试端口（可能是浏览器吞掉了 --remote-debugging-port，或安全软件拦截）。" +
-          "请换一个 Chromium 内核浏览器，或改用 QQ / 微信 登录。",
+        `浏览器 ${browser.name} 没有打开调试端口（可能吞掉了 --remote-debugging-port，或被安全软件/企业策略拦截）。` +
+          "请换 Chrome / Edge 再试；也可以设置 DSH_LOGIN_BROWSER 指向浏览器可执行文件的绝对路径。",
       )
     }
 
@@ -566,9 +604,8 @@ export async function openIsolatedLogin({
           }
         }
 
-        if (connectionClosed || child.exitCode !== null || child.signalCode !== null) {
-          throw new Error("登录浏览器已关闭，已取消等待")
-        }
+        if (connectionClosed) throw new Error("登录浏览器已关闭，已取消等待")
+        if (spawnError) throw new Error(`无法启动浏览器：${spawnError.message}`)
 
         await sleep(120)
       }

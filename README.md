@@ -60,6 +60,17 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-muddy-model-free-<version
 5. 需要修改上下文长度或推理档位时，打开 **设置 → 模型**，在对应运营商下调整。
 6. 如果直接关闭了登录浏览器窗口，这次登录会取消，页面回到之前的登录状态，不会一直卡在“正在等待浏览器授权”。
 
+### Windows 登录浏览器打不开时
+
+把 `scripts` 目录一起发给对方，双击 `scripts\diagnose-windows.cmd`（或在 PowerShell 中执行 `diagnose-windows.ps1`）。脚本会：
+
+- 列出插件探测到的浏览器路径，以及哪些实际存在；
+- 逐个短暂启动浏览器，测试远程调试端口是否能打开；
+- 检查登录域名的 DNS、443 端口和 HTTPS 是否可达；
+- 在脚本目录生成 `dsh-browser-diagnose-*.txt` 日志。
+
+如果浏览器装在非标准位置，可设置环境变量 `DSH_LOGIN_BROWSER` 为 `chrome.exe` / `msedge.exe` 的绝对路径后重试。
+
 ### 存储与迁移
 
 所有运营商的 DSH 状态走同一套命名规则：

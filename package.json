@@ -1,6 +1,6 @@
 {
   "name": "dsh-muddy-model-free",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/LuMuddy/dsh-muddy-model-free.git"
@@ -28,7 +28,8 @@
     "locale",
     "icon.png",
     "README.md",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "scripts"
   ],
   "scripts": {
     "check": "node --check index.js && node --check client.js && node --test",

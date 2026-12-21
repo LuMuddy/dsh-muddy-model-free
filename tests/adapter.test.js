@@ -4,6 +4,7 @@ import test from "node:test"
 import YAML from "yaml"
 
 import { Config, __testing, apply } from "../index.js"
+import { browserCandidates, findBrowser, resetBrowserCache } from "../src/marvis/browser.mjs"
 
 const patch = YAML.parse(readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8"))
 const marvisPatch = patch[0].insert.find((row) => row.id === "llm-muddy-model-free")
@@ -430,4 +431,36 @@ test("legacy llm-marvis records migrate to the unified provider keys", async () 
   assert.deepEqual(state.records.get(String(__testing.MODELS_KEY)).payload.providers.marvis, ["main-auto"])
   assert.equal(state.records.get(String(__testing.SESSION_KEY)).payload.bindings["session-old"], "acct-old")
   assert.equal(state.records.has("llm-marvis/model-selection"), false)
+})
+
+
+test("browser candidates cover extra Chromium browsers and accept DSH_LOGIN_BROWSER", () => {
+  const mac = browserCandidates({ platform: "darwin", env: { HOME: "/Users/tester" }, lookup: () => "" })
+  assert.ok(mac.some((item) => item.name === "Arc" && item.path.endsWith("/Arc.app/Contents/MacOS/Arc")))
+  assert.ok(mac.some((item) => item.name === "Chrome Beta"))
+  assert.ok(mac.some((item) => item.path.includes("/Users/tester/Applications/Google Chrome.app")))
+
+  const win = browserCandidates({
+    platform: "win32",
+    env: {
+      PROGRAMFILES: "/pf",
+      "PROGRAMFILES(X86)": "/pf86",
+      LOCALAPPDATA: "/local",
+      APPDATA: "/roam",
+      DSH_LOGIN_BROWSER: "/custom/edge.exe",
+    },
+    lookup: () => "",
+  })
+  assert.equal(win[0].path, "/custom/edge.exe")
+  assert.ok(win.some((item) => item.path.endsWith("/Google/Chrome/Application/chrome.exe")))
+  assert.ok(win.some((item) => item.path.endsWith("/Microsoft/Edge/Application/msedge.exe")))
+})
+
+test("findBrowser does not cache a miss when no browser was found", () => {
+  resetBrowserCache()
+  const env = { HOME: "/Users/tester" }
+  assert.equal(findBrowser({ platform: "darwin", env, exists: () => false, lookup: () => "" }), null)
+  const found = findBrowser({ platform: "darwin", env, exists: (path) => path.endsWith("/Arc"), lookup: () => "" })
+  assert.equal(found?.name, "Arc")
+  resetBrowserCache()
 })
