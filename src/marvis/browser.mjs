@@ -47,20 +47,21 @@ import { execFileSync } from "node:child_process"
 
 const WIN_EXES = [
   "chrome.exe",
+  "msedge.exe",
+  "Brave.exe",
+  "vivaldi.exe",
+  "opera.exe",
+  "chromium.exe",
   "360ChromeX.exe",
   "360chrome.exe",
   "360se.exe",
   "QQBrowser.exe",
-  "Brave.exe",
-  "vivaldi.exe",
-  "opera.exe",
   "SogouExplorer.exe",
   "2345Explorer.exe",
   "liebao.exe",
   "Maxthon.exe",
   "UCBrowser.exe",
   "Quark.exe",
-  "msedge.exe",
 ]
 
 /**
@@ -193,23 +194,23 @@ export function browserCandidates({ platform = process.platform, env = process.e
     add(list, "Chrome", join(local, "Google", "Chrome", "Application", "chrome.exe"))
     add(list, "Chromium", join(local, "Chromium", "Application", "chrome.exe"))
     add(list, "Chromium", join(pf, "Chromium", "Application", "chrome.exe"))
-    add(list, "360极速浏览器X", join(local, "360ChromeX", "Chrome", "Application", "360ChromeX.exe"))
-    add(list, "360浏览器", join(local, "360Chrome", "Chrome", "Application", "360chrome.exe"))
-    add(list, "360安全浏览器", join(roaming, "secoresdk", "360se6", "Application", "360se.exe"))
-    add(list, "QQ浏览器", join(local, "Tencent", "QQBrowser", "Application", "QQBrowser.exe"))
     add(list, "Brave", join(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"))
     add(list, "Brave", join(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"))
     add(list, "Vivaldi", join(local, "Vivaldi", "Application", "vivaldi.exe"))
     add(list, "Opera", join(local, "Programs", "Opera", "opera.exe"))
     add(list, "Opera", join(roaming, "Opera Software", "Opera Stable", "opera.exe"))
+    add(list, "Edge", join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"))
+    add(list, "Edge", join(pf, "Microsoft", "Edge", "Application", "msedge.exe"))
+    add(list, "360极速浏览器X", join(local, "360ChromeX", "Chrome", "Application", "360ChromeX.exe"))
+    add(list, "360浏览器", join(local, "360Chrome", "Chrome", "Application", "360chrome.exe"))
+    add(list, "360安全浏览器", join(roaming, "secoresdk", "360se6", "Application", "360se.exe"))
+    add(list, "QQ浏览器", join(local, "Tencent", "QQBrowser", "Application", "QQBrowser.exe"))
     add(list, "搜狗浏览器", join(local, "SogouExplorer", "SogouExplorer.exe"))
     add(list, "2345浏览器", join(local, "2345Explorer", "2345Explorer.exe"))
     add(list, "猎豹浏览器", join(local, "liebao", "liebao.exe"))
     add(list, "Maxthon", join(roaming, "Maxthon3", "Bin", "Maxthon.exe"))
     add(list, "UC浏览器", join(local, "UCBrowser", "Application", "UCBrowser.exe"))
     add(list, "夸克浏览器", join(local, "Quark", "Quark.exe"))
-    add(list, "Edge", join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"))
-    add(list, "Edge", join(pf, "Microsoft", "Edge", "Application", "msedge.exe"))
     return dedupe(withBrowserOverride(list, env))
   }
 
@@ -280,12 +281,17 @@ let browserCached = false
  */
 export function findBrowser({ platform = process.platform, env = process.env, exists = existsSync, lookup = registryAppPath } = {}) {
   if (browserCached) return browserCache
-  const found = browserCandidates({ platform, env, lookup }).find((b) => exists(b.path)) ?? null
+  const found = findBrowsers({ platform, env, exists, lookup })[0] ?? null
   if (found) {
     browserCache = found
     browserCached = true
   }
   return found
+}
+
+/** 所有真实存在的候选浏览器，按优先级排序（供启动失败时回退）。 */
+export function findBrowsers({ platform = process.platform, env = process.env, exists = existsSync, lookup = registryAppPath } = {}) {
+  return browserCandidates({ platform, env, lookup }).filter((browser) => exists(browser.path))
 }
 
 /** 测试用：清掉浏览器缓存 */
@@ -331,6 +337,12 @@ async function getJson(url, timeoutMs = 3000) {
  *   `intercepted: true` = 请求在发出前被拦下（code 还没被消费，正常路径）；
  *   `false` = 拦截没生效、浏览器自己把请求发了出去（code 多半已被消费）。
  */
+function browserUnavailable(message) {
+  const error = new Error(message)
+  error.code = "BROWSER_UNAVAILABLE"
+  return error
+}
+
 export async function openIsolatedLogin({
   browser,
   url,
@@ -341,7 +353,7 @@ export async function openIsolatedLogin({
   settleMs = 700,
   signal,
 }) {
-  if (!browser?.path) throw new Error("没有找到可用的 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）")
+  if (!browser?.path) throw browserUnavailable("没有找到可用的 Chromium 内核浏览器（Chrome / Edge / 360 / QQ 浏览器都行）")
 
   // 去掉 g/y 标志：带 lastIndex 的正则在循环里 `.test()` 会时真时假
   const matcher = match instanceof RegExp ? new RegExp(match.source, match.flags.replace(/[gy]/g, "")) : null
@@ -398,7 +410,7 @@ export async function openIsolatedLogin({
     const cdpDeadline = Math.min(deadline, Date.now() + 25_000)
     while (Date.now() < cdpDeadline) {
       if (signal?.aborted) throw new Error("登录已取消")
-      if (spawnError) throw new Error(`无法启动浏览器：${spawnError.message}`)
+      if (spawnError) throw browserUnavailable(`无法启动浏览器：${spawnError.message}`)
       try {
         const pages = await getJson(`http://127.0.0.1:${port}/json/list`, 1000)
         pageWs = pages.find((p) => p.type === "page" && p.webSocketDebuggerUrl)?.webSocketDebuggerUrl ?? ""
@@ -412,7 +424,7 @@ export async function openIsolatedLogin({
       await new Promise((r) => setTimeout(r, 300))
     }
     if (!pageWs) {
-      throw new Error(
+      throw browserUnavailable(
         `浏览器 ${browser.name} 没有打开调试端口（可能吞掉了 --remote-debugging-port，或被安全软件/企业策略拦截）。` +
           "请换 Chrome / Edge 再试；也可以设置 DSH_LOGIN_BROWSER 指向浏览器可执行文件的绝对路径。",
       )
@@ -421,7 +433,7 @@ export async function openIsolatedLogin({
     const ws = new WebSocket(pageWs)
     await new Promise((resolve, reject) => {
       ws.addEventListener("open", resolve, { once: true })
-      ws.addEventListener("error", () => reject(new Error("CDP WebSocket 连不上")), { once: true })
+      ws.addEventListener("error", () => reject(browserUnavailable("CDP WebSocket 连不上")), { once: true })
     })
 
     // ── CDP 收发：一个监听器收全部「事件 + 命令回包」────────────────────
@@ -605,7 +617,7 @@ export async function openIsolatedLogin({
         }
 
         if (connectionClosed) throw new Error("登录浏览器已关闭，已取消等待")
-        if (spawnError) throw new Error(`无法启动浏览器：${spawnError.message}`)
+        if (spawnError) throw browserUnavailable(`无法启动浏览器：${spawnError.message}`)
 
         await sleep(120)
       }

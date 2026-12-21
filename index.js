@@ -20,7 +20,7 @@ import {
 } from "./src/context.mjs"
 import { loaderHook } from "./src/hooks/loader.mjs"
 import { createProviderHub, migrateLegacyProviderStore, providerStoreKeys } from "./src/hub.js"
-import { findBrowser, openIsolatedLogin } from "./src/marvis/browser.mjs"
+import { findBrowsers, openIsolatedLogin } from "./src/marvis/browser.mjs"
 import { createDeviceRegistry, newDeviceGuid, stateOfUrl } from "./src/marvis/device.mjs"
 import { expiresAtOf, ttlFor } from "./src/marvis/expiry.mjs"
 import { authorizeUrl, parseCallback, stateOf } from "./src/marvis/login.mjs"
@@ -1067,19 +1067,32 @@ export function apply(ctx, config) {
     const guid = newDeviceGuid()
     const authorizationUrl = authorizeUrl(loginType, guid)
     pendingDevices.remember(stateOfUrl(authorizationUrl) || guid, guid)
-    const browser = findBrowser()
-    if (!browser) throw new Error(
+    const browsers = findBrowsers()
+    if (browsers.length === 0) throw new Error(
       "没有找到可用的 Chromium 内核浏览器（Chrome / Edge / Brave / Arc 等）。请先安装一个，再重新点击登录；" +
         "如果已经安装，可设置环境变量 DSH_LOGIN_BROWSER 指向浏览器可执行文件的绝对路径。",
     )
-    const result = await openIsolatedLogin({
-      browser,
-      url: authorizationUrl,
-      match: CALLBACK,
-      pattern: CALLBACK_PATTERN,
-      timeoutMs: 5 * 60_000,
-      signal: controller.signal,
-    })
+    let result
+    for (let index = 0; index < browsers.length; index += 1) {
+      const browser = browsers[index]
+      try {
+        result = await openIsolatedLogin({
+          browser,
+          url: authorizationUrl,
+          match: CALLBACK,
+          pattern: CALLBACK_PATTERN,
+          timeoutMs: 5 * 60_000,
+          signal: controller.signal,
+        })
+        break
+      } catch (error) {
+        // A browser that cannot expose a CDP port (common with some Chinese
+        // Chromium builds) should not block trying Chrome / Edge next.
+        if (!controller.signal.aborted && error?.code === "BROWSER_UNAVAILABLE" && index < browsers.length - 1) continue
+        throw error
+      }
+    }
+    if (!result) throw new Error("没有浏览器成功打开登录页面。")
     if (controller.signal.aborted) throw new Error("登录已取消")
     const callbackState = stateOf(result.url)
     const actualGuid = pendingDevices.take(callbackState) || (loginType === "WX" ? callbackState : "")

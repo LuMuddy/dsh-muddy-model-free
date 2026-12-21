@@ -4,7 +4,7 @@ import test from "node:test"
 import YAML from "yaml"
 
 import { Config, __testing, apply } from "../index.js"
-import { browserCandidates, findBrowser, resetBrowserCache } from "../src/marvis/browser.mjs"
+import { browserCandidates, findBrowser, findBrowsers, resetBrowserCache } from "../src/marvis/browser.mjs"
 
 const patch = YAML.parse(readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8"))
 const marvisPatch = patch[0].insert.find((row) => row.id === "llm-muddy-model-free")
@@ -463,4 +463,19 @@ test("findBrowser does not cache a miss when no browser was found", () => {
   const found = findBrowser({ platform: "darwin", env, exists: (path) => path.endsWith("/Arc"), lookup: () => "" })
   assert.equal(found?.name, "Arc")
   resetBrowserCache()
+})
+
+
+test("findBrowsers keeps Chrome and Edge ahead of less predictable Chromium builds", () => {
+  const exists = (path) => path.endsWith("/Google/Chrome/Application/chrome.exe")
+    || path.endsWith("/Microsoft/Edge/Application/msedge.exe")
+    || path.endsWith("/360ChromeX/Chrome/Application/360ChromeX.exe")
+  const found = findBrowsers({
+    platform: "win32",
+    env: { PROGRAMFILES: "/pf", "PROGRAMFILES(X86)": "/pf86", LOCALAPPDATA: "/local", APPDATA: "/roam" },
+    exists,
+    lookup: () => "",
+  })
+  assert.equal(found[0].name, "Chrome")
+  assert.ok(found.findIndex((item) => item.name === "Edge") < found.findIndex((item) => item.name === "360极速浏览器X"))
 })

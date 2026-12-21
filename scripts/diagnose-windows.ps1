@@ -170,9 +170,9 @@ if (-not [string]::IsNullOrWhiteSpace($env:DSH_LOGIN_BROWSER)) {
 }
 
 $winExes = @(
-  "chrome.exe", "360ChromeX.exe", "360chrome.exe", "360se.exe", "QQBrowser.exe",
-  "Brave.exe", "vivaldi.exe", "opera.exe", "SogouExplorer.exe", "2345Explorer.exe",
-  "liebao.exe", "Maxthon.exe", "UCBrowser.exe", "Quark.exe", "msedge.exe"
+  "chrome.exe", "msedge.exe", "Brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe",
+  "360ChromeX.exe", "360chrome.exe", "360se.exe", "QQBrowser.exe",
+  "SogouExplorer.exe", "2345Explorer.exe", "liebao.exe", "Maxthon.exe", "UCBrowser.exe", "Quark.exe"
 )
 foreach ($exe in $winExes) {
   $fromReg = Get-RegistryAppPath -Exe $exe
@@ -188,23 +188,23 @@ Add-Candidate "Chrome" (Combine-PathPart $pf86 "Google\Chrome\Application\chrome
 Add-Candidate "Chrome" (Combine-PathPart $local "Google\Chrome\Application\chrome.exe")
 Add-Candidate "Chromium" (Combine-PathPart $local "Chromium\Application\chrome.exe")
 Add-Candidate "Chromium" (Combine-PathPart $pf "Chromium\Application\chrome.exe")
-Add-Candidate "360极速浏览器X" (Combine-PathPart $local "360ChromeX\Chrome\Application\360ChromeX.exe")
-Add-Candidate "360浏览器" (Combine-PathPart $local "360Chrome\Chrome\Application\360chrome.exe")
-Add-Candidate "360安全浏览器" (Combine-PathPart $roam "secoresdk\360se6\Application\360se.exe")
-Add-Candidate "QQ浏览器" (Combine-PathPart $local "Tencent\QQBrowser\Application\QQBrowser.exe")
 Add-Candidate "Brave" (Combine-PathPart $pf "BraveSoftware\Brave-Browser\Application\brave.exe")
 Add-Candidate "Brave" (Combine-PathPart $local "BraveSoftware\Brave-Browser\Application\brave.exe")
 Add-Candidate "Vivaldi" (Combine-PathPart $local "Vivaldi\Application\vivaldi.exe")
 Add-Candidate "Opera" (Combine-PathPart $local "Programs\Opera\opera.exe")
 Add-Candidate "Opera" (Combine-PathPart $roam "Opera Software\Opera Stable\opera.exe")
+Add-Candidate "Edge" (Combine-PathPart $pf86 "Microsoft\Edge\Application\msedge.exe")
+Add-Candidate "Edge" (Combine-PathPart $pf "Microsoft\Edge\Application\msedge.exe")
+Add-Candidate "360极速浏览器X" (Combine-PathPart $local "360ChromeX\Chrome\Application\360ChromeX.exe")
+Add-Candidate "360浏览器" (Combine-PathPart $local "360Chrome\Chrome\Application\360chrome.exe")
+Add-Candidate "360安全浏览器" (Combine-PathPart $roam "secoresdk\360se6\Application\360se.exe")
+Add-Candidate "QQ浏览器" (Combine-PathPart $local "Tencent\QQBrowser\Application\QQBrowser.exe")
 Add-Candidate "搜狗浏览器" (Combine-PathPart $local "SogouExplorer\SogouExplorer.exe")
 Add-Candidate "2345浏览器" (Combine-PathPart $local "2345Explorer\2345Explorer.exe")
 Add-Candidate "猎豹浏览器" (Combine-PathPart $local "liebao\liebao.exe")
 Add-Candidate "Maxthon" (Combine-PathPart $roam "Maxthon3\Bin\Maxthon.exe")
 Add-Candidate "UC浏览器" (Combine-PathPart $local "UCBrowser\Application\UCBrowser.exe")
 Add-Candidate "夸克浏览器" (Combine-PathPart $local "Quark\Quark.exe")
-Add-Candidate "Edge" (Combine-PathPart $pf86 "Microsoft\Edge\Application\msedge.exe")
-Add-Candidate "Edge" (Combine-PathPart $pf "Microsoft\Edge\Application\msedge.exe")
 
 Write-Line "--- 插件会尝试的浏览器路径 ---"
 $existing = @()
