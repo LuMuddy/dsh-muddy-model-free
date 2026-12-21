@@ -67,7 +67,6 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-muddy-model-free-<version
 - 列出插件探测到的浏览器路径，以及哪些实际存在；
 - 逐个短暂启动浏览器，测试远程调试端口是否能打开；
 - 检查登录域名的 DNS、443 端口和 HTTPS 是否可达；
-- 检查 Edge 的 `RemoteDebuggingAllowed` 策略是否被禁用；
 - 在脚本目录生成 `dsh-browser-diagnose-*.txt` 日志。
 
 新版会优先尝试 Chrome / Edge；如果候选浏览器没有打开远程调试端口，会自动回退到下一个可用浏览器。如果浏览器装在非标准位置，可设置环境变量 `DSH_LOGIN_BROWSER` 为 `chrome.exe` / `msedge.exe` 的绝对路径后重试。

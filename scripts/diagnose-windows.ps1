@@ -206,25 +206,6 @@ Add-Candidate "Maxthon" (Combine-PathPart $roam "Maxthon3\Bin\Maxthon.exe")
 Add-Candidate "UC浏览器" (Combine-PathPart $local "UCBrowser\Application\UCBrowser.exe")
 Add-Candidate "夸克浏览器" (Combine-PathPart $local "Quark\Quark.exe")
 
-Write-Line "--- Edge 远程调试策略 ---"
-$edgePolicySeen = $false
-foreach ($policyKey in @("HKLM:\SOFTWARE\Policies\Microsoft\Edge", "HKCU:\SOFTWARE\Policies\Microsoft\Edge")) {
-  if (Test-Path -LiteralPath $policyKey) {
-    try {
-      $props = Get-ItemProperty -LiteralPath $policyKey -ErrorAction Stop
-      if ($props.PSObject.Properties.Name -contains "RemoteDebuggingAllowed") {
-        $edgePolicySeen = $true
-        Write-Line ("{0} RemoteDebuggingAllowed = {1}" -f $policyKey, $props.RemoteDebuggingAllowed)
-        if ([int]$props.RemoteDebuggingAllowed -eq 0) {
-          Write-Line "  -> 此策略禁用了 Edge 远程调试，Edge 会停在 about:blank；请改用 Chrome，或让管理员启用该策略。"
-        }
-      }
-    } catch {}
-  }
-}
-if (-not $edgePolicySeen) { Write-Line "未发现 RemoteDebuggingAllowed 策略（默认允许远程调试）" }
-Write-Line ""
-
 Write-Line "--- 插件会尝试的浏览器路径 ---"
 $existing = @()
 foreach ($c in $candidates) {
