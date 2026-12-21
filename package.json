@@ -1,0 +1,68 @@
+{
+  "name": "dsh-muddy-model-free",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LuMuddy/dsh-muddy-model-free.git"
+  },
+  "homepage": "https://github.com/LuMuddy/dsh-muddy-model-free#readme",
+  "bugs": {
+    "url": "https://github.com/LuMuddy/dsh-muddy-model-free/issues"
+  },
+  "private": true,
+  "type": "module",
+  "description": "按运营商分组管理多个免费模型账号的 DeepSeek Harness 插件，包含会话粘性分流、用量统计、账号状态与统一模型配置。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale",
+    "icon.png",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --test",
+    "test": "node --test"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": "^0.3.0-rc.4"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.9.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm-pi-ai": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-settings": "^0.3.0-rc.4"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.0"
+  }
+}

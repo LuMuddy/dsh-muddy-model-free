@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH free LLM providers",
+    "description": "Group multiple free-model accounts by provider. Currently includes multi-account Tencent Marvis with automatic request routing."
+  }
+}

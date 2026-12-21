@@ -1,0 +1,112 @@
+- insert:
+    - id: llm-muddy-model-free
+      name: dsh-muddy-model-free
+      config:
+        providers:
+          marvis:
+            displayName: 腾讯 Marvis
+            api: openai-completions
+            baseURL: https://yybadaccess.3g.qq.com/v1
+            compat:
+              supportsStore: false
+              supportsDeveloperRole: false
+              supportsReasoningEffort: true
+              maxTokensField: max_tokens
+              thinkingFormat: openai
+            models:
+              - id: deepseek-v4.1-flash-external
+                name: deepseek-v4.1-flash-external
+                contextWindow: 1000000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: deepseek-v4-pro-external
+                name: deepseek-v4-pro-external
+                contextWindow: 1000000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: deepseek-v4.1-flash-official
+                name: deepseek-v4.1-flash-official
+                contextWindow: 1000000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: hy3-preview-agent-real
+                name: hy3-preview-agent-real
+                contextWindow: 1000000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: hunyuan-turbos-vision
+                name: hunyuan-turbos-vision
+                contextWindow: 32000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts: false
+              - id: venus-vision-llm
+                name: venus-vision-llm
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: main-auto
+                name: main-auto
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: file-auto
+                name: file-auto
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: computer-auto
+                name: computer-auto
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: browser-auto
+                name: browser-auto
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
+              - id: app-auto
+                name: app-auto
+                contextWindow: 200000
+                maxTokens: 32000
+                input: [text, image]
+                reasoningEfforts:
+                  low: low
+                  high: high
+                  max: max
