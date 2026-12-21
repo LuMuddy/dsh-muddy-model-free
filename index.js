@@ -303,10 +303,9 @@ function createMarvisUi() {
     remove: copyText("移除", "Remove"),
     cancel: copyText("取消", "Cancel"),
     needsRelogin: copyText("登录已过期，需要重新登录", "sign-in expired; sign in again"),
-    autoRouting: copyText("自动分流中", "auto routing"),
     detail: copyText(
-      "可登录多个账号；同一个对话固定使用同一账号，账号失败时自动切换。授权会在独立的 Chromium 窗口中完成，不会使用你日常浏览器的登录态。",
-      "You can sign in to several accounts; a conversation stays on one account and switches only when that account fails. Authorization opens in an isolated Chromium window and does not use your everyday browser session.",
+      "可登录多个账号；授权会在独立的 Chromium 窗口中完成，不会使用你日常浏览器的登录态。",
+      "You can sign in to several accounts. Authorization opens in an isolated Chromium window and does not use your everyday browser session.",
     ),
     detailExpired: copyText(
       "现有账号的登录令牌都已失效。重新选择 QQ 或微信登录即可。",
@@ -516,10 +515,9 @@ function marvisView(text, state, models, selectedIds, quotas) {
     } else if (Number.isFinite(expiryAt) && expiryAt > 0 && expiryAt <= now) {
       meta = copyText("登录令牌已过期 · 使用时会自动续期", "sign-in expired · refreshes on use")
     } else {
-      meta = copyText(
-        `自动分流中${expiry ? ` · 有效期至 ${expiry}` : ""}`,
-        `auto routing${expiry ? ` · valid until ${expiry}` : ""}`,
-      )
+      meta = expiry
+        ? copyText(`有效期至 ${expiry}`, `valid until ${expiry}`)
+        : copyText("正常", "Active")
     }
     return {
       key: account.id,
@@ -588,7 +586,7 @@ function marvisView(text, state, models, selectedIds, quotas) {
           : anyRate
             ? copyText("账号请求频繁，稍后会自动恢复", "Accounts rate limited; retrying after cooldown")
             : copyText("暂时没有可用账号", "No account is currently available")
-      : copyText(`已登录 ${accounts.length} 个账号 · 自动分流`, `${accounts.length} accounts · automatic routing`),
+      : copyText(`已登录 ${accounts.length} 个账号`, `${accounts.length} accounts`),
     badge: allExpired ? (allSignedOut ? text.badgeExpired : copyText("暂不可用", "Unavailable")) : text.badgeConnected,
     detail: allExpired && allSignedOut ? text.detailExpired : text.detail,
     ...(state.error ? { error: String(state.error).slice(0, 800) } : {}),
@@ -1190,7 +1188,7 @@ export function apply(ctx, config) {
   hub.register({
     id: PROVIDER,
     title: DISPLAY_NAME,
-    subtitle: copyText("多账号 · 同会话固定账号 · 失败切号", "Multiple accounts · sticky per conversation · switch on failure"),
+    subtitle: copyText("多账号 · 用量与状态", "Accounts · usage & status"),
     async snapshot() {
       ensureQuotas(rawAccounts)
       const models = profiles().get(PROVIDER)?.piProvider?.getModels() ?? []

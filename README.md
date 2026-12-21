@@ -130,7 +130,7 @@ npm run check
 
 主要文件：
 
-- `index.js`：腾讯 Marvis 运营商实现（LLM 适配器、账号列表/续期/自动分流、模型视图）
+- `index.js`：腾讯 Marvis 运营商实现（LLM 适配器、账号列表/续期、会话粘性与失败切号、模型视图）
 - `src/hub.js`：通用运营商注册中心与「免费模型」页面使用的 Host API
 - `client.js`：通用的「免费模型」设置页，按分组渲染运营商
 - `cordis.patch.yml`：bundle patch 与默认 Marvis 模型配置
