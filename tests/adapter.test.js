@@ -344,15 +344,15 @@ test("session routing stays on its account and new sessions rotate", () => {
   assert.equal(nextSession.newBinding, "b")
 })
 
-test("quota formatting includes used, total, remaining, reset and group totals", () => {
+test("quota formatting shows remaining, total, percent, reset and group totals", () => {
   const quota = { data: { used: 2_500_000, total: 10_000_000, available: 7_500_000, frozen: 0 } }
   const usage = __testing.quotaUsageText(quota)
-  assert.match(usage.zh, /使用量 2,500,000 \/ 总量 10,000,000 token/)
+  assert.match(usage.zh, /剩余量 7,500,000 \/ 总量 10,000,000 token/)
   assert.match(usage.zh, /剩余 75\.0%/)
   assert.match(usage.zh, /小时后重置/)
   const accounts = [{ id: "a" }, { id: "b" }]
   const summary = __testing.quotaSummaryText(accounts, new Map([["a", quota], ["b", quota]]))
-  assert.match(summary.zh, /总用量：已用 5,000,000 \/ 总量 20,000,000 token/)
+  assert.match(summary.zh, /总剩余：15,000,000 \/ 总量 20,000,000 token/)
   assert.equal(__testing.isQuotaFailure("额度已用尽"), true)
   assert.equal(__testing.isRateLimitFailure("429 too many requests"), true)
 })
@@ -430,8 +430,8 @@ test("the wallet populates account and group usage in the provider view", async 
     })
     const response = await request(state, "/dsh-muddy-model-free/api/state")
     const provider = response.body.providers[0]
-    assert.match(provider.accounts[0].usage.zh, /使用量 2,500,000 \/ 总量 10,000,000 token/)
-    assert.match(provider.usageSummary.zh, /总用量：已用 5,000,000 \/ 总量 20,000,000 token/)
+    assert.match(provider.accounts[0].usage.zh, /剩余量 7,500,000 \/ 总量 10,000,000 token/)
+    assert.match(provider.usageSummary.zh, /总剩余：15,000,000 \/ 总量 20,000,000 token/)
   } finally {
     globalThis.fetch = originalFetch
   }

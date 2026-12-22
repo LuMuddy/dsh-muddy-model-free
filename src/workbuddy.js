@@ -314,34 +314,37 @@ async function registerWorkbuddySite(ctx, hub, site) {
     if (data?.error) return copyText(`用量读取失败：${data.error}`, `Could not read usage: ${data.error}`)
     const main = mainUsageWindow(data)
     if (!main) return undefined
-    const used = Number.isFinite(Number(main.used)) ? Number(main.used) : 0
-    const left = Math.max(0, 100 - used).toFixed(1)
-    const amount = main.display || `${main.amount ?? 0} / ${main.limit ?? 0}`
+    const usedPercent = Number.isFinite(Number(main.used)) ? Number(main.used) : 0
+    const left = Math.max(0, 100 - usedPercent).toFixed(1)
+    const amount = Number(main.amount ?? 0)
+    const limit = Number(main.limit ?? 0)
+    const remaining = Math.max(0, limit - amount).toLocaleString("en-US")
     const reset = main.resetsAt ? dateLabel(Date.parse(main.resetsAt)) : ""
     const tokenWindow = (data?.windows ?? []).find((w) => /token/i.test(String(w?.name ?? "")))
     const token = tokenWindow && Number.isFinite(Number(tokenWindow.used))
       ? ` · ${tokenWindow.name} ${Number(tokenWindow.used)}%`
       : ""
     return copyText(
-      `${data?.plan ? `${data.plan} · ` : ""}使用量 ${amount} ${main.unit ?? "credits"} · 剩余 ${left}%${reset ? ` · ${reset} 重置` : ""}${token}`,
-      `${data?.plan ? `${data.plan} · ` : ""}used ${amount} ${main.unit ?? "credits"} · ${left}% left${reset ? ` · resets ${reset}` : ""}${token}`,
+      `${data?.plan ? `${data.plan} · ` : ""}剩余量 ${remaining} / ${limit.toLocaleString("en-US")} ${main.unit ?? "credits"} · 剩余 ${left}%${reset ? ` · ${reset} 重置` : ""}${token}`,
+      `${data?.plan ? `${data.plan} · ` : ""}remaining ${remaining} / ${limit.toLocaleString("en-US")} ${main.unit ?? "credits"} · ${left}% left${reset ? ` · resets ${reset}` : ""}${token}`,
     )
   }
 
   function usageSummaryOf() {
-    let amount = 0
+    let usedAmount = 0
     let limit = 0
     for (const account of accounts) {
       const main = mainUsageWindow(usageCache.get(account.id)?.data)
       if (!main) continue
-      amount += Number(main.amount ?? 0)
+      usedAmount += Number(main.amount ?? 0)
       limit += Number(main.limit ?? 0)
     }
     if (!(limit > 0)) return undefined
     const fmt = (n) => Number(n).toLocaleString("en-US")
+    const remaining = Math.max(0, limit - usedAmount)
     return {
-      text: copyText(`总用量：已用 ${fmt(amount)} / 总量 ${fmt(limit)} credits`, `Total usage: ${fmt(amount)} / ${fmt(limit)} credits`),
-      percent: Math.round(Math.max(0, Math.min(100, (amount / limit) * 100)) * 10) / 10,
+      text: copyText(`总剩余：${fmt(remaining)} / 总量 ${fmt(limit)} credits`, `Total remaining: ${fmt(remaining)} / ${fmt(limit)} credits`),
+      percent: Math.round(Math.max(0, Math.min(100, (remaining / limit) * 100)) * 10) / 10,
     }
   }
 
@@ -774,7 +777,8 @@ async function registerWorkbuddySite(ctx, hub, site) {
     const accountViews = accounts.map((account) => {
       const usageEntry = usageCache.get(account.id)
       const usageText = usageTextOf(usageEntry)
-      const used = Number(mainUsageWindow(usageEntry?.data)?.used)
+      const usedPercent = Number(mainUsageWindow(usageEntry?.data)?.used)
+      const remainingPercent = Number.isFinite(usedPercent) ? Math.max(0, Math.min(100, 100 - usedPercent)) : undefined
       let meta
       let tone
       if (account.needsLogin) {
@@ -798,7 +802,7 @@ async function registerWorkbuddySite(ctx, hub, site) {
         meta,
         ...(tone === undefined ? {} : { tone }),
         ...(usageText === undefined ? {} : { usage: usageText }),
-        ...(Number.isFinite(used) ? { usagePercent: Math.max(0, Math.min(100, used)) } : {}),
+        ...(remainingPercent === undefined ? {} : { usagePercent: remainingPercent }),
         actions: [{
           id: "remove",
           label: copyText("删除", "Remove"),

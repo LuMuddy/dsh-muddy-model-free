@@ -444,20 +444,21 @@ function remainingPercent(available, total) {
   return `${pct.toFixed(1)}%`
 }
 
-function quotaUsedPercent(quota) {
+function quotaRemainingPercent(quota) {
   if (!quota?.data || !(quota.data.total > 0)) return undefined
-  return Math.round(Math.max(0, Math.min(100, (quota.data.used / quota.data.total) * 100)) * 10) / 10
+  const available = Number(quota.data.available ?? quota.data.total - quota.data.used)
+  return Math.round(Math.max(0, Math.min(100, (available / quota.data.total) * 100)) * 10) / 10
 }
 
 function quotaUsageText(quota) {
   if (!quota) return undefined
   if (quota.data) {
-    const { used, total, available, frozen } = quota.data
+    const { total, available, frozen } = quota.data
     const left = remainingPercent(available, total)
     const reset = resetText()
     return copyText(
-      `使用量 ${formatAmount(used)} / 总量 ${formatAmount(total)} token · 可用 ${formatAmount(available)} · 剩余 ${left}${frozen > 0 ? ` · 冻结 ${formatAmount(frozen)}` : ""} · ${reset.zh}`,
-      `used ${formatAmount(used)} / total ${formatAmount(total)} tokens · available ${formatAmount(available)} · ${left} left${frozen > 0 ? ` · frozen ${formatAmount(frozen)}` : ""} · ${reset.en}`,
+      `剩余量 ${formatAmount(available)} / 总量 ${formatAmount(total)} token · 剩余 ${left}${frozen > 0 ? ` · 冻结 ${formatAmount(frozen)}` : ""} · ${reset.zh}`,
+      `remaining ${formatAmount(available)} / total ${formatAmount(total)} tokens · ${left} left${frozen > 0 ? ` · frozen ${formatAmount(frozen)}` : ""} · ${reset.en}`,
     )
   }
   if (quota.error) {
@@ -474,20 +475,20 @@ function quotaSummaryText(accounts, quotas) {
   const rows = accounts.map((account) => quotas?.get(account.id)?.data).filter(Boolean)
   if (rows.length === 0) return undefined
   const sum = (field) => rows.reduce((total, row) => total + Number(row[field] ?? 0), 0)
-  const used = sum("used")
+  const available = sum("available")
   const total = sum("total")
   return copyText(
-    `总用量：已用 ${formatAmount(used)} / 总量 ${formatAmount(total)} token`,
-    `Total usage: ${formatAmount(used)} / ${formatAmount(total)} tokens`,
+    `总剩余：${formatAmount(available)} / 总量 ${formatAmount(total)} token`,
+    `Total remaining: ${formatAmount(available)} / ${formatAmount(total)} tokens`,
   )
 }
 
 function quotaSummaryPercent(accounts, quotas) {
   const rows = accounts.map((account) => quotas?.get(account.id)?.data).filter(Boolean)
-  const used = rows.reduce((total, row) => total + Number(row.used ?? 0), 0)
+  const available = rows.reduce((total, row) => total + Number(row.available ?? row.total - row.used ?? 0), 0)
   const total = rows.reduce((total, row) => total + Number(row.total ?? 0), 0)
   if (!(total > 0)) return undefined
-  return Math.round(Math.max(0, Math.min(100, (used / total) * 100)) * 10) / 10
+  return Math.round(Math.max(0, Math.min(100, (available / total) * 100)) * 10) / 10
 }
 
 function marvisView(text, state, models, selectedIds, quotas) {
@@ -549,7 +550,7 @@ function marvisView(text, state, models, selectedIds, quotas) {
       ...(tone === undefined ? {} : { tone }),
       ...(account.needsLogin ? {} : {
         usage: quotaUsageText(quotas?.get(account.id)),
-        ...(quotaUsedPercent(quotas?.get(account.id)) === undefined ? {} : { usagePercent: quotaUsedPercent(quotas?.get(account.id)) }),
+        ...(quotaRemainingPercent(quotas?.get(account.id)) === undefined ? {} : { usagePercent: quotaRemainingPercent(quotas?.get(account.id)) }),
       }),
       actions: state.operation ? [] : marvisAccountActions(text, account),
     }
