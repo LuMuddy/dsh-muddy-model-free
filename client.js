@@ -7,6 +7,43 @@ window.__ModuleLoader__.load({
 
     const SECTION_ID = "free-models"
     const API = "/dsh-muddy-model-free/api"
+    const PROVIDERS_CACHE_KEY = "dsh-muddy-model-free:providers-cache:v1"
+    // 设置页关闭就会卸载，刷新页面也会丢内存；把上一次快照放进 localStorage，
+    // 再打开先用它画（含用量），后台刷新到了再替换。
+    function readProvidersCache() {
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(PROVIDERS_CACHE_KEY) || "null")
+        return Array.isArray(parsed) ? parsed : null
+      } catch {
+        return null
+      }
+    }
+    let lastProviders = readProvidersCache()
+    function saveProvidersCache(providers) {
+      try { window.localStorage.setItem(PROVIDERS_CACHE_KEY, JSON.stringify(providers)) } catch { /* storage is optional */ }
+    }
+    function mergeProviderUsage(previous, next) {
+      const oldById = new Map((previous ?? []).map((provider) => [provider.id, provider]))
+      return next.map((provider) => {
+        const old = oldById.get(provider.id)
+        if (!old) return provider
+        const oldAccounts = new Map((old.accounts ?? []).map((account) => [account.key, account]))
+        const accounts = (provider.accounts ?? []).map((account) => {
+          const before = oldAccounts.get(account.key)
+          if (!before) return account
+          return {
+            ...account,
+            ...(account.usage === undefined && before.usage !== undefined ? { usage: before.usage } : {}),
+            ...(account.usagePercent === undefined && before.usagePercent !== undefined ? { usagePercent: before.usagePercent } : {}),
+          }
+        })
+        return {
+          ...provider,
+          ...(provider.usageSummary === undefined && old.usageSummary !== undefined ? { usageSummary: old.usageSummary, usageSummaryPercent: old.usageSummaryPercent } : {}),
+          ...(provider.accounts === undefined ? { accounts: old.accounts } : { accounts }),
+        }
+      })
+    }
     const CSS = `
 .dsh-muddy-settings { display:flex; flex-direction:column; gap:20px; max-width:760px; color:var(--dsw-alias-label-primary); font-size:14px; line-height:22px; }
 .dsh-muddy-heading { margin:0; font-size:16px; line-height:24px; font-weight:600; }
@@ -226,8 +263,8 @@ window.__ModuleLoader__.load({
                 type: "button",
                 className: "dsh-muddy-button small",
                 disabled: busy || saving,
-                onClick: () => setDraft(draft.length === 0 ? allIds : allIds.filter((id) => !draft.includes(id))),
-              }, textOf(config.toggleAll ?? config.selectAll, ctx)),
+                onClick: () => setDraft(draft.length === allIds.length ? [] : allIds),
+              }, draft.length === allIds.length ? textOf(config.selectNone, ctx) : textOf(config.selectAll, ctx)),
               h("button", {
                 type: "button",
                 className: "dsh-muddy-button small",
@@ -405,7 +442,7 @@ window.__ModuleLoader__.load({
     }
 
     function FreeProvidersSection({ ctx }) {
-      const [providers, setProviders] = useState(null)
+      const [providers, setProviders] = useState(() => lastProviders)
       const [error, setError] = useState("")
       const [actionError, setActionError] = useState("")
       const [busy, setBusy] = useState(false)
@@ -416,7 +453,10 @@ window.__ModuleLoader__.load({
           const response = await fetch(`${API}/state`, { cache: "no-store" })
           const data = await response.json().catch(() => undefined)
           if (!response.ok || data?.ok === false) throw new Error(data?.message ?? `HTTP ${response.status}`)
-          setProviders(data.providers)
+          const merged = mergeProviderUsage(lastProviders, data.providers)
+          lastProviders = merged
+          saveProvidersCache(merged)
+          setProviders(merged)
           setError("")
         } catch (failure) {
           setError(failure?.message ?? String(failure))

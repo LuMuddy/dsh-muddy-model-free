@@ -414,7 +414,7 @@ function modelConfigView(models, selectedIds, text) {
       "All are selected by default. After you save a subset, the Models picker and conversations only show the selected models.",
     ),
     selectAll: copyText("全选", "Select all"),
-    toggleAll: copyText("全选 / 反选", "Select all / Invert"),
+    selectNone: copyText("全不选", "Select none"),
     save: copyText("保存", "Save"),
     cancel: copyText("取消", "Cancel"),
     empty: copyText("至少选择一个模型。", "Select at least one model."),

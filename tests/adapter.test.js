@@ -231,7 +231,8 @@ test("saving model selection hides unselected models from the adapter catalog", 
 
   const initial = await request(state, "/dsh-muddy-model-free/api/state")
   assert.equal(initial.body.providers[0].modelConfig.selected.length, 11)
-  assert.equal(initial.body.providers[0].modelConfig.toggleAll.zh, "全选 / 反选")
+  assert.equal(initial.body.providers[0].modelConfig.selectAll.zh, "全选")
+  assert.equal(initial.body.providers[0].modelConfig.selectNone.zh, "全不选")
   assert.equal((await state.adapter.listModels("marvis")).length, 11)
 
   const chosen = ["deepseek-v4.1-flash-external", "hunyuan-turbos-vision"]
@@ -563,7 +564,8 @@ test("WorkBuddy provider group is registered from its own account record", async
   assert.equal(provider.accounts.length, 1)
   assert.equal(provider.accounts[0].label.zh, "Muddy")
   assert.ok(provider.modelConfig.options.length > 0)
-  assert.equal(provider.modelConfig.toggleAll.zh, "全选 / 反选")
+  assert.equal(provider.modelConfig.selectAll.zh, "全选")
+  assert.equal(provider.modelConfig.selectNone.zh, "全不选")
   assert.ok(provider.actions.some((action) => action.id === "login-browser"))
   assert.ok(provider.actions.some((action) => action.id === "login-desktop"))
   assert.ok(provider.accounts[0].actions.some((action) => action.id === "remove"))

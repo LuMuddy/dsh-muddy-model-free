@@ -308,12 +308,15 @@ async function registerWorkbuddySite(ctx, hub, site) {
 
   function usageTextOf(entry) {
     if (entry === undefined) return undefined
-    if (entry.loading) return copyText("正在读取用量…", "Loading usage…")
-    if (entry.error) return copyText(`用量读取失败：${entry.error}`, `Could not read usage: ${entry.error}`)
     const data = entry.data
     if (data?.error) return copyText(`用量读取失败：${data.error}`, `Could not read usage: ${data.error}`)
     const main = mainUsageWindow(data)
-    if (!main) return undefined
+    // 刷新时 usageCache 会保留上一轮 data 并标 loading：有旧数据就先显示旧数据，
+    // 等新数据回来再替换，不要把「正在读取用量…」盖在旧数据上。
+    if (!main) {
+      if (entry.error) return copyText(`用量读取失败：${entry.error}`, `Could not read usage: ${entry.error}`)
+      return undefined
+    }
     const usedPercent = Number.isFinite(Number(main.used)) ? Number(main.used) : 0
     const left = Math.max(0, 100 - usedPercent).toFixed(1)
     const amount = Number(main.amount ?? 0)
@@ -583,7 +586,9 @@ async function registerWorkbuddySite(ctx, hub, site) {
     const opened = flow?.url ? openExternalUrl(flow.url) : false
     loginState = {
       pending: true,
-      message: `${flow?.instructions ?? "请在浏览器完成登录…"}${opened ? "" : `\n请手动在浏览器打开：${flow?.url ?? ""}`}`,
+      message: `${kind === "desktop"
+        ? `请使用 ${site.name} 桌面版完成登录，完成后会自动继续。`
+        : `请在浏览器中完成 ${site.name} 登录，完成后会自动继续。`}${opened ? "" : `\n请手动在浏览器打开：${flow?.url ?? ""}`}`,
     }
     void (async () => {
       try {
@@ -759,7 +764,7 @@ async function registerWorkbuddySite(ctx, hub, site) {
       summary: copyText(`已选 ${selected.size} / ${descriptors.length}`, `${selected.size} of ${descriptors.length} selected`),
       description: copyText("默认全选。取消勾选并保存后，设置 → 模型里的选择器和对话只会显示选中的模型。", "All are selected by default. After you save a subset, the Models picker and conversations only show the selected models."),
       selectAll: copyText("全选", "Select all"),
-      toggleAll: copyText("全选 / 反选", "Select all / Invert"),
+      selectNone: copyText("全不选", "Select none"),
       save: copyText("保存", "Save"),
       cancel: copyText("取消", "Cancel"),
       empty: copyText("至少选择一个模型。", "Select at least one model."),
@@ -869,7 +874,9 @@ async function registerWorkbuddySite(ctx, hub, site) {
     title: site.name,
     subtitle: copyText("多账号 · 用量与状态", "Accounts · usage & status"),
     async snapshot() {
-      await ensureUsage()
+      // 用量查询要走网络，不能阻塞整页第一次打开；先返回已有/加载中的状态，
+      // 前端 1.2s 轮询会很快拿到结果。
+      void ensureUsage()
       return view(await selectedModeIds())
     },
     async action(actionId, input) {
