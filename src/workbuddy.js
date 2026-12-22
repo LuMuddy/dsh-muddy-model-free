@@ -21,6 +21,7 @@ import { LlmError, resolveRetryPolicy } from "@deepseek-ai/dsh-llm"
 import { PiAiAdapter } from "@deepseek-ai/dsh-llm-pi-ai"
 import { createProvider } from "@earendil-works/pi-ai"
 import * as openAICompletionsApi from "@earendil-works/pi-ai/api/openai-completions"
+import { findBrowser } from "./marvis/browser.mjs"
 
 // 不要写死 ../node_modules/...：通过 npm 安装后包在
 // <profile>/node_modules/dsh-muddy-model-free，依赖会被提升到
@@ -187,15 +188,31 @@ async function workbuddyHooks(site, client) {
 }
 
 function openExternalUrl(url) {
+  // 先走 Marvis 登录同一套 Chromium 探测（Windows 的注册表 App Paths：
+  // Chrome / 国产 Chromium / Edge）。不能只用 `cmd /c start`：URL 里的 `&`
+  // 会被 cmd 当成命令分隔符，浏览器打不开。
+  const browser = findBrowser()
+  if (browser?.path) {
+    try {
+      const child = spawn(browser.path, ["--new-window", url], { detached: true, stdio: "ignore" })
+      child.on("error", () => {})
+      child.unref()
+      return true
+    } catch {}
+  }
   const [command, args] = process.platform === "darwin"
     ? ["open", [url]]
     : process.platform === "win32"
-      ? ["cmd", ["/c", "start", "", url]]
+      ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
       : ["xdg-open", [url]]
   try {
     const child = spawn(command, args, { detached: true, stdio: "ignore" })
+    child.on("error", () => {})
     child.unref()
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
 }
 
 async function registerWorkbuddySite(ctx, hub, site) {
@@ -560,8 +577,11 @@ async function registerWorkbuddySite(ctx, hub, site) {
       : methods.find((item) => /browser/i.test(String(item.label ?? "")))
     if (!method) throw new Error(`${site.name} 没有可用的登录方式`)
     const flow = await method.authorize()
-    loginState = { pending: true, message: flow?.instructions ?? "请在浏览器完成登录…" }
-    if (flow?.url) openExternalUrl(flow.url)
+    const opened = flow?.url ? openExternalUrl(flow.url) : false
+    loginState = {
+      pending: true,
+      message: `${flow?.instructions ?? "请在浏览器完成登录…"}${opened ? "" : `\n请手动在浏览器打开：${flow?.url ?? ""}`}`,
+    }
     void (async () => {
       try {
         const result = await flow.callback(undefined, {})
