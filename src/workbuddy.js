@@ -11,18 +11,26 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { spawn } from "node:child_process"
+import { createRequire } from "node:module"
+import { pathToFileURL } from "node:url"
 
 import { credentialKey } from "@deepseek-ai/dsh-credentials"
 import { LlmError, resolveRetryPolicy } from "@deepseek-ai/dsh-llm"
 import { PiAiAdapter } from "@deepseek-ai/dsh-llm-pi-ai"
 import { createProvider } from "@earendil-works/pi-ai"
 import * as openAICompletionsApi from "@earendil-works/pi-ai/api/openai-completions"
-import {
+
+// 不要写死 ../node_modules/...：通过 npm 安装后包在
+// <profile>/node_modules/dsh-muddy-model-free，依赖会被提升到
+// <profile>/node_modules/@magpie-community/opencode-workbuddy-auth，
+// 而不是插件目录里面。用 Node 的解析拿到包根再进 opencode.mjs。
+const workbuddyAuthEntry = createRequire(import.meta.url).resolve("@magpie-community/opencode-workbuddy-auth")
+const {
   WorkBuddyAIAuthPlugin,
   WorkBuddyAuthPlugin,
-} from "../node_modules/@magpie-community/opencode-workbuddy-auth/opencode.mjs"
+} = await import(pathToFileURL(join(dirname(workbuddyAuthEntry), "opencode.mjs")).href)
 
 import { PROVIDER_STORAGE_SCOPE, providerStoreKeys } from "./hub.js"
 
