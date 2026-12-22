@@ -134,6 +134,7 @@ export function createProviderHub(ctx, { route = "/dsh-muddy-model-free/api" } =
     if (!provider) throw new Error(`没有注册运营商：${String(providerId)}`)
     if (typeof actionId !== "string" || !actionId) throw new Error("缺少操作名称")
     return await provider.action(actionId, {
+      ...input,
       ...(typeof input.account === "string" && input.account ? { account: input.account } : {}),
       ...(Array.isArray(input.models) ? { models: input.models.filter((model) => typeof model === "string") } : {}),
     })

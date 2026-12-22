@@ -6,14 +6,18 @@ import YAML from "yaml"
 import { Config, __testing, apply } from "../index.js"
 import { browserCandidates, findBrowser, findBrowsers, resetBrowserCache } from "../src/marvis/browser.mjs"
 
+process.env.DSH_MUDDY_DISABLE_USAGE = "1"
+
 const patch = YAML.parse(readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8"))
-const marvisPatch = patch[0].insert.find((row) => row.id === "llm-muddy-model-free")
+const marvisPatch = patch[0].insert.find((row) => row.id === "dsh-muddy-model-free")
 const providerConfig = marvisPatch.config.providers.marvis
 
 function testContext() {
   const state = {
     adapter: undefined,
     directory: undefined,
+    adapters: new Map(),
+    directories: new Map(),
     records: new Map(),
     webRoutes: new Map(),
     routes: undefined,
@@ -28,14 +32,22 @@ function testContext() {
     async deleteRecord(key) { state.records.delete(String(key)) },
   }
   const base = {
-    fiber: { entry: { options: { id: "llm-muddy-model-free" } } },
+    fiber: { entry: { options: { id: "dsh-muddy-model-free" } } },
     credentials,
     get(name) { return name === "attachments" ? {} : undefined },
     on() { return () => {} },
     llm: {
-      registerAdapter(routes, adapter) { state.routes = routes; state.adapter = adapter; return () => {} },
+      registerAdapter(routes, adapter) {
+        for (const route of routes) state.adapters.set(route, adapter)
+        if (routes.includes("marvis")) {
+          state.routes = routes
+          state.adapter = adapter
+        }
+        return () => {}
+      },
       registerConfigurableProviders(entries) {
-        state.directory = entries
+        state.directories.set(entries?.[0]?.provider, entries)
+        if (entries?.[0]?.provider === "marvis") state.directory = entries
         return { replace() {}, [Symbol.dispose]() {} }
       },
     },
@@ -93,7 +105,7 @@ async function waitFor(predicate, timeoutMs = 1000) {
 
 test("bundle patch matches the DSH pi-ai config schema", () => {
   assert.equal(marvisPatch.name, "dsh-muddy-model-free")
-  assert.equal(marvisPatch.id, "llm-muddy-model-free")
+  assert.equal(marvisPatch.id, "dsh-muddy-model-free")
   const parsed = Config(marvisPatch.config)
   assert.equal(parsed.providers.get().marvis.displayName, "腾讯 Marvis")
   assert.ok(parsed.providers.get().marvis.models.length > 0)
@@ -106,7 +118,7 @@ test("the generic provider hub exposes the Marvis group without models before lo
 
   assert.deepEqual(state.routes, ["marvis"])
   assert.equal(state.directory[0].provider, "marvis")
-  assert.equal(state.directory[0].settingsNs, "llm-muddy-model-free")
+  assert.equal(state.directory[0].settingsNs, "dsh-muddy-model-free")
 
   const response = await request(state, "/dsh-muddy-model-free/api/state")
   assert.equal(response.status, 200)
@@ -219,6 +231,7 @@ test("saving model selection hides unselected models from the adapter catalog", 
 
   const initial = await request(state, "/dsh-muddy-model-free/api/state")
   assert.equal(initial.body.providers[0].modelConfig.selected.length, 11)
+  assert.equal(initial.body.providers[0].modelConfig.toggleAll.zh, "全选 / 反选")
   assert.equal((await state.adapter.listModels("marvis")).length, 11)
 
   const chosen = ["deepseek-v4.1-flash-external", "hunyuan-turbos-vision"]
@@ -505,4 +518,75 @@ test("findBrowsers keeps Chrome and Edge ahead of less predictable Chromium buil
   })
   assert.equal(found[0].name, "Chrome")
   assert.ok(found.findIndex((item) => item.name === "Edge") < found.findIndex((item) => item.name === "360极速浏览器X"))
+})
+
+test("WorkBuddy provider group is registered from its own account record", async () => {
+  const { ctx, state } = testContext()
+  state.records.set("dsh-muddy-model-free/workbuddy-accounts", {
+    kind: "grant",
+    payload: {
+      version: 1,
+      accounts: [{
+        id: "workbuddy",
+        type: "oauth",
+        access: "test-access",
+        refresh: "test-refresh",
+        expires: Date.now() + 86_400_000,
+        accountId: "Muddy",
+        uid: "test-uid",
+      }],
+    },
+  })
+  state.records.set("dsh-muddy-model-free/workbuddy-ai-accounts", {
+    kind: "grant",
+    payload: {
+      version: 1,
+      accounts: [{
+        id: "workbuddy-ai",
+        type: "oauth",
+        access: "test-access-ai",
+        refresh: "test-refresh-ai",
+        expires: Date.now() + 86_400_000,
+        accountId: "lumuddy",
+        uid: "test-uid-ai",
+      }],
+    },
+  })
+  apply(ctx, { providers: { marvis: providerConfig } })
+  await waitFor(() => state.adapters.has("workbuddy"))
+  await waitFor(() => state.adapters.has("workbuddy-ai"))
+
+  const response = await request(state, "/dsh-muddy-model-free/api/state")
+  const provider = response.body.providers.find((entry) => entry.id === "workbuddy")
+  assert.ok(provider)
+  assert.equal(provider.phase, "connected")
+  assert.equal(provider.accounts.length, 1)
+  assert.equal(provider.accounts[0].label.zh, "Muddy")
+  assert.ok(provider.modelConfig.options.length > 0)
+  assert.equal(provider.modelConfig.toggleAll.zh, "全选 / 反选")
+  assert.ok(provider.actions.some((action) => action.id === "login-browser"))
+  assert.ok(provider.actions.some((action) => action.id === "login-desktop"))
+  assert.ok(provider.accounts[0].actions.some((action) => action.id === "remove"))
+  assert.equal(provider.checkin.enabled, true)
+  assert.equal(provider.checkin.time, "09:00")
+
+  const saved = await request(state, "/dsh-muddy-model-free/api/action", {
+    method: "POST",
+    body: { provider: "workbuddy", action: "save-checkin", checkinEnabled: false, checkinTime: "08:30" },
+  })
+  assert.equal(saved.status, 200)
+  const afterCheckin = await request(state, "/dsh-muddy-model-free/api/state")
+  const wbAfter = afterCheckin.body.providers.find((entry) => entry.id === "workbuddy")
+  assert.equal(wbAfter.checkin.enabled, false)
+  assert.equal(wbAfter.checkin.time, "08:30")
+
+  const models = await state.adapters.get("workbuddy").listModels("workbuddy")
+  assert.ok(models.length > 0)
+  assert.ok(models.some((model) => model.id === "deepseek-v4.1-flash"))
+
+  const ai = response.body.providers.find((entry) => entry.id === "workbuddy-ai")
+  assert.ok(ai)
+  assert.equal(ai.phase, "connected")
+  assert.equal(ai.accounts.length, 1)
+  assert.equal(ai.accounts[0].label.zh, "lumuddy")
 })

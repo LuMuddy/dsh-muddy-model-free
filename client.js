@@ -25,7 +25,19 @@ window.__ModuleLoader__.load({
 .dsh-muddy-badge.connected { color:var(--dsw-alias-state-success-primary); }
 .dsh-muddy-badge.connected::before { background:var(--dsw-alias-state-success-primary); }
 .dsh-muddy-badge.connecting::before { background:var(--dsw-alias-state-warn-primary); }
+.dsh-muddy-page-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.dsh-muddy-modal-mask { position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; padding:24px; }
+.dsh-muddy-modal { width:min(560px,100%); max-height:80vh; overflow:auto; scrollbar-width:none; -ms-overflow-style:none; background:var(--dsw-alias-settings-card-fill); border:0.5px solid var(--dsw-alias-settings-card-stroke); border-radius:var(--dsw-radius-xl); padding:16px; display:flex; flex-direction:column; gap:12px; box-sizing:border-box; }
+.dsh-muddy-modal::-webkit-scrollbar { display:none; }
+.dsh-muddy-model-modal { height:min(80vh,760px); overflow:hidden; }
+.dsh-muddy-modal-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .dsh-muddy-status { margin:0; font-weight:500; }
+.dsh-muddy-checkin { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 10px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md); }
+.dsh-muddy-checkin-option { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--dsw-alias-label-secondary); }
+.dsh-muddy-checkin-text { flex-basis:100%; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+.dsh-muddy-checkin-channel { cursor:pointer; }
+.dsh-muddy-checkin-logs { flex-basis:100%; display:flex; flex-direction:column; gap:3px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
+.dsh-muddy-checkin-log { display:flex; gap:8px; flex-wrap:wrap; }
 .dsh-muddy-detail, .dsh-muddy-note { margin:0; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
 .dsh-muddy-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .dsh-muddy-button { appearance:none; border:0.5px solid var(--dsw-alias-border-l3); background:transparent; color:var(--dsw-alias-label-primary); border-radius:var(--dsw-radius-md); min-height:32px; padding:4px 12px; font:inherit; font-size:13px; cursor:pointer; box-sizing:border-box; }
@@ -64,7 +76,7 @@ window.__ModuleLoader__.load({
 .dsh-muddy-model-config { border-top:none; padding-top:0; display:flex; flex-direction:column; gap:8px; align-items:flex-end; flex:0 0 auto; margin-left:auto; }
 .dsh-muddy-model-config.open { align-items:stretch; flex:0 0 100%; margin-left:0; border-top:0.5px solid var(--dsw-alias-border-l3); padding-top:10px; }
 .dsh-muddy-model-config-summary { color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
-.dsh-muddy-model-options { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:4px 10px; margin:0; padding:8px 10px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md); }
+.dsh-muddy-model-options { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:4px 10px; margin:0; padding:8px 10px; border:0.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md); flex:1 1 auto; min-height:0; overflow-y:auto; }
 .dsh-muddy-model-option { display:flex; align-items:flex-start; gap:6px; min-width:0; padding:3px 0; cursor:pointer; }
 .dsh-muddy-model-option input { margin:3px 0 0; flex:none; accent-color:var(--dsw-alias-brand-primary); }
 .dsh-muddy-model-option-text { min-width:0; display:flex; flex-direction:column; gap:1px; }
@@ -150,6 +162,11 @@ window.__ModuleLoader__.load({
         setDraft((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
         setLocalError("")
       }
+      const cancel = () => {
+        setDraft(config.selected)
+        setLocalError("")
+        setOpen(false)
+      }
       const save = async () => {
         if (draft.length === 0) {
           setLocalError(textOf(config.empty, ctx))
@@ -161,46 +178,160 @@ window.__ModuleLoader__.load({
         setSaving(false)
         if (ok) setOpen(false)
       }
-      return h("div", { className: `dsh-muddy-model-config${open ? " open" : ""}` },
-        h("button", {
-          type: "button",
-          className: "dsh-muddy-button small",
-          disabled: busy || saving,
-          "aria-expanded": open,
-          onClick: open ? () => setOpen(false) : openPanel,
+      return h(React.Fragment, null,
+        h("div", { className: `dsh-muddy-model-config${open ? " open" : ""}` },
+          h("button", {
+            type: "button",
+            className: "dsh-muddy-button small",
+            disabled: busy || saving,
+            "aria-expanded": open,
+            onClick: open ? cancel : openPanel,
+          },
+          h("span", { className: "dsh-muddy-chevron", "aria-hidden": "true" }, open ? "▴" : "▾"),
+          `${textOf(config.title, ctx)} · ${textOf(config.summary, ctx)}`),
+        ),
+        open && h("div", {
+          className: "dsh-muddy-modal-mask",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": `${textOf(provider.title, ctx)} ${textOf(config.title, ctx)}`,
+          onClick: (event) => { if (event.target === event.currentTarget) cancel() },
         },
-        h("span", { className: "dsh-muddy-chevron", "aria-hidden": "true" }, open ? "▴" : "▾"),
-        open ? textOf(config.cancel, ctx) : `${textOf(config.title, ctx)} · ${textOf(config.summary, ctx)}`),
-        open && h(React.Fragment, null,
-          h("p", { className: "dsh-muddy-detail" }, textOf(config.description, ctx)),
-          localError !== "" && h("p", { className: "dsh-muddy-failure", role: "alert" }, localError),
-          h("div", { className: "dsh-muddy-model-options" },
-            ...config.options.map((option) => h("label", { key: option.id, className: "dsh-muddy-model-option" },
-              h("input", {
-                type: "checkbox",
-                checked: draft.includes(option.id),
-                onChange: () => toggle(option.id),
-              }),
-              h("span", { className: "dsh-muddy-model-option-text" },
-                h("span", { className: "dsh-muddy-model-option-id" }, option.id),
-                option.meta !== undefined && h("span", { className: "dsh-muddy-model-meta" }, textOf(option.meta, ctx)),
-              ),
-            )),
+          h("div", { className: "dsh-muddy-modal dsh-muddy-model-modal" },
+            h("div", { className: "dsh-muddy-modal-head" },
+              h("span", { className: "dsh-muddy-card-title" }, `${textOf(provider.title, ctx)} ${textOf(config.title, ctx)}`),
+              h("button", {
+                type: "button",
+                className: "dsh-muddy-button small",
+                onClick: cancel,
+              }, "关闭"),
+            ),
+            h("p", { className: "dsh-muddy-detail" }, textOf(config.description, ctx)),
+            localError !== "" && h("p", { className: "dsh-muddy-failure", role: "alert" }, localError),
+            h("div", { className: "dsh-muddy-model-options" },
+              ...config.options.map((option) => h("label", { key: option.id, className: "dsh-muddy-model-option" },
+                h("input", {
+                  type: "checkbox",
+                  checked: draft.includes(option.id),
+                  onChange: () => toggle(option.id),
+                }),
+                h("span", { className: "dsh-muddy-model-option-text" },
+                  h("span", { className: "dsh-muddy-model-option-id" }, option.id),
+                  option.meta !== undefined && h("span", { className: "dsh-muddy-model-meta" }, textOf(option.meta, ctx)),
+                ),
+              )),
+            ),
+            h("div", { className: "dsh-muddy-actions" },
+              h("button", {
+                type: "button",
+                className: "dsh-muddy-button small",
+                disabled: busy || saving,
+                onClick: () => setDraft(draft.length === 0 ? allIds : allIds.filter((id) => !draft.includes(id))),
+              }, textOf(config.toggleAll ?? config.selectAll, ctx)),
+              h("button", {
+                type: "button",
+                className: "dsh-muddy-button small",
+                disabled: busy || saving,
+                onClick: cancel,
+              }, textOf(config.cancel, ctx)),
+              h("button", {
+                type: "button",
+                className: "dsh-muddy-button small primary",
+                disabled: busy || saving,
+                onClick: () => void save(),
+              }, textOf(config.save, ctx)),
+            ),
           ),
-          h("div", { className: "dsh-muddy-actions" },
+        ),
+      )
+    }
+
+    function CheckinConfig({ providers, ctx, busy, act, onClose }) {
+      const supported = (providers ?? []).filter((provider) => provider.checkin !== undefined)
+      const [enabled, setEnabled] = useState(() => Object.fromEntries(
+        supported.map((provider) => [provider.id, Boolean(provider.checkin.enabled)]),
+      ))
+      const [time, setTime] = useState(() => supported[0]?.checkin?.time ?? "09:00")
+      const [expanded, setExpanded] = useState(null)
+      const setOne = (id, on) => setEnabled((current) => ({ ...current, [id]: on }))
+      const save = async () => {
+        for (const provider of supported) {
+          await act(provider.id, provider.checkin.saveAction, undefined, {
+            checkinEnabled: enabled[provider.id] !== false,
+            checkinTime: time,
+          })
+        }
+      }
+      return h("div", {
+        className: "dsh-muddy-modal-mask",
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-label": "签到",
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+        h("div", { className: "dsh-muddy-modal" },
+          h("div", { className: "dsh-muddy-modal-head" },
+            h("span", { className: "dsh-muddy-card-title" }, "签到"),
             h("button", {
               type: "button",
               className: "dsh-muddy-button small",
-              disabled: busy || saving,
-              onClick: () => setDraft(allIds),
-            }, textOf(config.selectAll, ctx)),
+              onClick: onClose,
+            }, "关闭"),
+          ),
+          h("div", { className: "dsh-muddy-checkin" },
+            h("label", { className: "dsh-muddy-checkin-option" },
+              "签到时间 ",
+              h("input", {
+                type: "time",
+                value: time,
+                onChange: (event) => setTime(event.target.value),
+              }),
+            ),
             h("button", {
               type: "button",
-              className: "dsh-muddy-button small primary",
-              disabled: busy || saving,
+              className: "dsh-muddy-button small",
+              disabled: busy,
               onClick: () => void save(),
-            }, textOf(config.save, ctx)),
+            }, "保存"),
           ),
+          ...(providers ?? []).map((provider) => {
+            const checkin = provider.checkin
+            return h("div", { key: provider.id, className: "dsh-muddy-checkin" },
+              h("label", { className: "dsh-muddy-checkin-option" },
+                h("input", {
+                  type: "checkbox",
+                  disabled: checkin === undefined,
+                  checked: checkin !== undefined && enabled[provider.id] !== false,
+                  onChange: (event) => setOne(provider.id, event.target.checked),
+                }),
+                h("span", {
+                  className: "dsh-muddy-checkin-channel",
+                  onClick: (event) => {
+                    event.preventDefault()
+                    setExpanded((current) => current === provider.id ? null : provider.id)
+                  },
+                }, textOf(provider.title, ctx), expanded === provider.id ? " ▴" : " ▾"),
+                checkin === undefined ? "（不支持签到）" : "",
+              ),
+              checkin !== undefined && h("button", {
+                type: "button",
+                className: "dsh-muddy-button small",
+                disabled: busy,
+                onClick: () => void act(provider.id, checkin.action),
+              }, textOf(checkin.action.label, ctx)),
+              checkin !== undefined && checkin.text !== undefined
+                && h("span", { className: "dsh-muddy-checkin-text" }, textOf(checkin.text, ctx)),
+              checkin !== undefined && expanded === provider.id && h("div", { className: "dsh-muddy-checkin-logs" },
+                (checkin.logs ?? []).length === 0
+                  ? h("span", null, "暂无签到日志，点「立即签到」后查看。")
+                  : checkin.logs.map((row) => h("div", { key: row.key, className: "dsh-muddy-checkin-log" },
+                    h("span", null, textOf(row.label, ctx)),
+                    h("span", null, textOf(row.text, ctx)),
+                    row.time !== undefined && h("span", null, row.time),
+                  )),
+              ),
+            )
+          }),
         ),
       )
     }
@@ -278,6 +409,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState("")
       const [actionError, setActionError] = useState("")
       const [busy, setBusy] = useState(false)
+      const [showCheckin, setShowCheckin] = useState(false)
 
       const load = useCallback(async () => {
         try {
@@ -330,23 +462,34 @@ window.__ModuleLoader__.load({
 
       return h("div", { className: "dsh-muddy-settings" },
         h("style", null, CSS),
-        h("div", null,
-          h("h1", { className: "dsh-muddy-heading" }, "免费模型"),
-          h("p", { className: "dsh-muddy-sub" }, "按运营商分组管理多个账号和用量。每个运营商独立登录，互不影响。"),
+        h("div", { className: "dsh-muddy-page-head" },
+          h("div", null,
+            h("h1", { className: "dsh-muddy-heading" }, "免费模型"),
+            h("p", { className: "dsh-muddy-sub" }, "按运营商分组管理多个账号和用量。每个运营商独立登录，互不影响。"),
+          ),
+          h("button", {
+            type: "button",
+            className: "dsh-muddy-button",
+            onClick: () => setShowCheckin((value) => !value),
+          }, "签到"),
         ),
         error !== "" && h("p", { className: "dsh-muddy-failure", role: "alert" }, error),
         actionError !== "" && h("p", { className: "dsh-muddy-failure", role: "alert" }, actionError),
+        showCheckin && providers !== null
+          && h(CheckinConfig, { providers, ctx, busy, act, onClose: () => setShowCheckin(false) }),
         providers === null
           ? h("p", { className: "dsh-muddy-empty" }, "正在读取运营商列表…")
-          : providers.length === 0
-            ? h("p", { className: "dsh-muddy-empty" }, "还没有注册运营商。")
-            : providers.map((provider) => h(ProviderGroup, {
-              key: provider.id,
-              provider,
-              ctx,
-              busy,
-              act,
-            })),
+          : h(React.Fragment, null,
+            providers.length === 0
+              ? h("p", { className: "dsh-muddy-empty" }, "还没有注册运营商。")
+              : providers.map((provider) => h(ProviderGroup, {
+                key: provider.id,
+                provider,
+                ctx,
+                busy,
+                act,
+              })),
+          ),
       )
     }
 

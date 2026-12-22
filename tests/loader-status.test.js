@@ -63,3 +63,29 @@ for (const [name, status, body, expectedCode] of cases) {
     assert.equal(result.json.error.code, expectedCode)
   })
 }
+
+test("loader: text-only content blocks are flattened to a string like magpie", async () => {
+  const transport = await loaderFor()
+  const originalFetch = globalThis.fetch
+  let seen
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/chat/completions")) {
+      seen = JSON.parse(init.body)
+      return new Response(JSON.stringify({ code: 4100403, msg: "x" }), { status: 401, headers: { "content-type": "application/json" } })
+    }
+    return originalFetch(url, init)
+  }
+  try {
+    await transport.fetch("https://yybadaccess.3g.qq.com/v1/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({
+        model: "main-auto",
+        messages: [{ role: "user", content: [{ type: "text", text: "你" }, { type: "text", text: "好" }] }],
+      }),
+      headers: {},
+    })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  assert.equal(seen.messages[0].content, "你\n好")
+})

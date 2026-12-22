@@ -1,6 +1,6 @@
 {
   "name": "dsh-muddy-model-free",
-  "version": "0.1.3",
+  "version": "0.1.8",
   "repository": {
     "type": "git",
     "url": "https://github.com/LuMuddy/dsh-muddy-model-free.git"
@@ -33,7 +33,9 @@
   ],
   "scripts": {
     "check": "node --check index.js && node --check client.js && node --test",
-    "test": "node --test"
+    "test": "node --test",
+    "release": "node scripts/release.mjs",
+    "pack:release": "node scripts/release.mjs --no-bump"
   },
   "dsh": {
     "engines": {
@@ -52,7 +54,8 @@
     }
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.9.0"
+    "@earendil-works/pi-ai": "1.9.0",
+    "@magpie-community/opencode-workbuddy-auth": "0.2.79"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-credentials": "^0.3.0-rc.4",

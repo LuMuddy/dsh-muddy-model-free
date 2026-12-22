@@ -310,6 +310,29 @@ function systemFirstLineOf(bodyString) {
   return firstLineInBody(json)
 }
 
+/**
+ * Magpie 在转给 Marvis 前会把「纯文本 content 数组」压成字符串（joinTexts）：
+ *   content: [{type:"text", text:"你好"}]  →  content: "你好"
+ * DSH / pi-ai 默认发的是 Chat 标准的分块数组。Marvis 网关对数组形状会当成
+ * 额外的非标准字段处理，这里按 magpie 的形状归一，只在全是 text 块时才压。
+ */
+function flattenTextContent(messages) {
+  if (!Array.isArray(messages)) return messages
+  let changed = false
+  const out = messages.map((message) => {
+    if (!message || !Array.isArray(message.content) || message.content.length === 0) return message
+    const texts = []
+    for (const block of message.content) {
+      if (!block || block.type !== "text" || typeof block.text !== "string") return message
+      if (Object.keys(block).some((key) => key !== "type" && key !== "text")) return message
+      texts.push(block.text)
+    }
+    changed = true
+    return { ...message, content: texts.join("\n") }
+  })
+  return changed ? out : messages
+}
+
 // ⚠ 不要用 TABLE（`DISPLAY_BY_SLOT`）当准入集合。
 //   TABLE 是**对外展示目录**，不是「上游可用集合」：`app-auto` / `file-auto` /
 //   `computer-auto` / `browser-auto` 这类旧真实槽位不在 TABLE 里，上游却仍然 200。
@@ -526,6 +549,11 @@ export function loaderHook(input, options = {}) {
                 const messages = await normalizeMessages(json.messages)
                 if (messages !== json.messages) {
                   json.messages = messages
+                  changed = true
+                }
+                const flattened = flattenTextContent(json.messages)
+                if (flattened !== json.messages) {
+                  json.messages = flattened
                   changed = true
                 }
               } catch (err) {

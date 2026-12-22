@@ -27,10 +27,11 @@ import { authorizeUrl, parseCallback, stateOf } from "./src/marvis/login.mjs"
 import { fetchUserProfile } from "./src/marvis/profile.mjs"
 import { businessHeaders } from "./src/marvis/protocol.mjs"
 import { fetchWallet } from "./src/marvis/wallet.mjs"
+import { registerWorkbuddy } from "./src/workbuddy.js"
 
 export { Config }
 
-export const name = "llm-muddy-model-free"
+export const name = "dsh-muddy-model-free"
 export const inject = ["llm", "credentials"]
 
 const DISPLAY_NAME = "腾讯 Marvis"
@@ -413,6 +414,7 @@ function modelConfigView(models, selectedIds, text) {
       "All are selected by default. After you save a subset, the Models picker and conversations only show the selected models.",
     ),
     selectAll: copyText("全选", "Select all"),
+    toggleAll: copyText("全选 / 反选", "Select all / Invert"),
     save: copyText("保存", "Save"),
     cancel: copyText("取消", "Cancel"),
     empty: copyText("至少选择一个模型。", "Select at least one model."),
@@ -680,6 +682,9 @@ export function apply(ctx, config) {
   let pendingOperation
   const text = createMarvisUi()
   const hub = createProviderHub(ctx, { route: "/dsh-muddy-model-free/api" })
+  void registerWorkbuddy(ctx, hub).catch((error) => {
+    console.warn("[dsh-muddy-model-free] WorkBuddy provider failed to register:", error?.message ?? error)
+  })
   const storageReady = migrateLegacyProviderStore(ctx, PROVIDER).catch(() => {})
 
   async function readAccounts() {
