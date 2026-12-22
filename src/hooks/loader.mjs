@@ -256,6 +256,11 @@ function firstLineInBody(json) {
 
 /**
  * 构造一个错误 Response。
+ *
+ * ⚠ 不要用 401 / 403 当「非认证」错误的状态码：DSH 的 dsh-llm-pi-ai 只要看到
+ *   401/403 就把失败归为 AUTH（排在额度判断之前），聊天界面会把它换成固定文案
+ *   「API 密钥无效」并把原文清空。本插件自己造的内容过滤 / 风控 / 登录失效等
+ *   错误一律用 400，让 DSH 走 INVALID_REQUEST 并显示这里写的说明。
  * @param {number} status
  * @param {string} code
  * @param {string} message
@@ -379,7 +384,7 @@ export function loaderHook(input, options = {}) {
           creds = { openid: "", accessToken: "", guid: "", loginType: "" }
         }
         if (!creds.openid || !creds.accessToken || !creds.guid) {
-          return errorResponse(401, "sign_in_expired", "没有可用的 Marvis 登录态，请重新登录一次。", {
+          return errorResponse(400, "sign_in_expired", "没有可用的 Marvis 登录态，请重新登录一次。", {
             "X-Magpie-Sign-In": "expired",
           })
         }
@@ -569,7 +574,7 @@ export function loaderHook(input, options = {}) {
         }
 
         if (AUTH_EXPIRED.test(text) || response.status === 401) {
-          return errorResponse(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
+          return errorResponse(400, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", {
             "X-Magpie-Sign-In": "expired",
           })
         }
@@ -577,9 +582,10 @@ export function loaderHook(input, options = {}) {
           // ⚠ 4100404 必须 fail-fast：503 在 magpie 是「可重试」语义，宿主会把一次用户请求
           //   放大成多次上游请求（社区实测最多 7 次），反而拖长设备冷却。
           //   官方 MarvisAgent 对 4100404 也是直接终止并提示，不重试。
-          //   403 在 magpie 是非重试语义；仍然只影响本次请求，不会标记登录失效。
+          //   用 400：DSH 归为 INVALID_REQUEST（非重试），也不会被归成 AUTH 吞掉文案；
+          //   仍然只影响本次请求，不会标记登录失效。
           return errorResponse(
-            403,
+            400,
             "risk_blocked",
             "上游风控拦截（4100404）：这是 Marvis 按设备指纹 / 出口 / 账号累计判定的风控，"
               + "不是登录失效，也不是密钥错。插件已按 single 实测形状出票；本次是 fail-fast，"
@@ -596,7 +602,7 @@ export function loaderHook(input, options = {}) {
         // ⚠ 403 +「非法请求」一律按内容过滤处理，**不再看是否命中已知指纹**。
         //   理由：上游的指纹在持续扩大（英文 → 中文 → 还没见过的写法），按指纹判定永远漏；
         //   而 403 + 这个组合目前只出现在内容过滤上（模型无权限是 400「无效模型id」）。
-        //   宁可多给一句「进群」，也不要把人甩回宿主那句「API 密钥无效」。
+        //   返回 400 而不是 403：DSH 会把 403 一律判成 AUTH →「API 密钥无效」并清空原文。
         if (response.status === 403 && /非法请求|permission_error/i.test(text)) {
           // 兜底：把 system 首行换成**用户自己写的那句**（选项「提示词首行替换」；留空 = 内置兜底句）
           // 重试一次。已经是那句就不白试（省一次请求，也不掩盖真问题）。
@@ -604,7 +610,12 @@ export function loaderHook(input, options = {}) {
             const retried = await retryWithFallbackFirstLine(requestJson)
             if (retried) return retried
           }
-          return errorResponse(403, "content_filtered", CONTENT_FILTER_HINT)
+          return errorResponse(400, "content_filtered", CONTENT_FILTER_HINT)
+        }
+        // 其余上游 403 原样透出也会被 DSH 归为 AUTH（显示成「API 密钥无效」）。
+        // 改成 400，让真实响应体显示出来。
+        if (response.status === 403) {
+          return errorResponse(400, "upstream_forbidden", `上游返回 403：${text.slice(0, 300)}`)
         }
         // 其余原样透出
         return new Response(text || null, {

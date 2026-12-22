@@ -50,6 +50,9 @@ const DEFAULT_MAX_REQUEST_IMAGE_BYTES = 20 * 1024 * 1024
 const DEFAULT_MAX_REQUEST_IMAGES = 50
 const DEFAULT_REQUEST_IMAGE_BUDGET_COUNT = 20
 const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET = 2048 * 2048
+// 上游 4100404 不给冷却时间，也没有会到点的状态：magpie-marvis 的
+// 做法就是 fail-fast、不自动重试，只提示用户「先停用等待冷却」。
+// 这个状态也一样不会自动解除，要用户确认恢复后在设置页手动解除。
 
 // Marvis is OpenAI-compatible but is not OpenAI: keep its role and cap spellings.
 const DEFAULT_COMPAT = Object.freeze({
@@ -303,6 +306,11 @@ function createMarvisUi() {
     remove: copyText("移除", "Remove"),
     cancel: copyText("取消", "Cancel"),
     needsRelogin: copyText("登录已过期，需要重新登录", "sign-in expired; sign in again"),
+    clearRisk: copyText("已确认恢复，解除风控", "Recovered; clear risk block"),
+    clearRiskConfirm: copyText(
+      "确认你在腾讯 Marvis 官方客户端里已经恢复了吗？解除后这个账号会重新参与选号；如果仍在风控，请求会再次收到 4100404。",
+      "Have you confirmed recovery in the official Tencent Marvis client? The account will join account selection again; if it is still blocked the request will get 4100404 again.",
+    ),
     modelsNote: copyText(
       "模型的上下文长度和推理档位可在 设置 → 模型 → 腾讯 Marvis 中修改。",
       "Edit model context lengths and reasoning levels in Settings → Models → Tencent Marvis.",
@@ -373,7 +381,7 @@ function disconnectAllButton(text) {
 
 function marvisAccountActions(text, account) {
   const label = accountVisibleLabel(account)
-  return [{
+  const actions = [{
     id: "remove",
     label: text.remove,
     confirm: {
@@ -385,6 +393,14 @@ function marvisAccountActions(text, account) {
       label: text.remove,
     },
   }]
+  if (account.riskBlocked) {
+    actions.unshift({
+      id: "clear-risk",
+      label: text.clearRisk,
+      confirm: { title: text.clearRisk, body: text.clearRiskConfirm, label: text.clearRisk },
+    })
+  }
+  return actions
 }
 
 function modelConfigView(models, selectedIds, text) {
@@ -477,6 +493,7 @@ function marvisView(text, state, models, selectedIds, quotas) {
   const now = Date.now()
   const usable = accounts.filter((account) =>
     !account.needsLogin
+    && !account.riskBlocked
     && Number(account.rateLimitedUntil ?? 0) <= now
     && Number(account.quotaExhaustedUntil ?? 0) <= now
     && (quotas?.get(account.id)?.data?.available ?? 1) > 0)
@@ -487,25 +504,37 @@ function marvisView(text, state, models, selectedIds, quotas) {
     const expiry = expiryLabel(expiryAt)
     const wallet = quotas?.get(account.id)?.data
     let meta
+    let tone
     if (account.needsLogin) {
       meta = text.needsRelogin
+      tone = "error"
+    } else if (account.riskBlocked) {
+      meta = copyText(
+        "风控拦截 · 等待冷却（数分钟到数小时，严重时 1–3 天）",
+        "risk blocked · wait for cooldown (minutes to hours, 1–3 days in bad cases)",
+      )
+      tone = "error"
     } else if (Number(account.quotaExhaustedUntil ?? 0) > now) {
       meta = copyText(
         `额度已用尽 · ${expiryLabel(account.quotaExhaustedUntil)} 重置`,
         `quota exhausted · resets ${expiryLabel(account.quotaExhaustedUntil)}`,
       )
+      tone = "error"
     } else if (Number(account.rateLimitedUntil ?? 0) > now) {
       meta = copyText(
         `请求频繁 · 冷却至 ${expiryLabel(account.rateLimitedUntil)}`,
         `rate limited · cools down ${expiryLabel(account.rateLimitedUntil)}`,
       )
+      tone = "error"
     } else if (wallet && wallet.available <= 0) {
       meta = copyText(
         `额度已用尽 · ${resetText(now).zh}`,
         `quota exhausted · ${resetText(now).en}`,
       )
+      tone = "error"
     } else if (Number.isFinite(expiryAt) && expiryAt > 0 && expiryAt <= now) {
       meta = copyText("登录令牌已过期 · 使用时会自动续期", "sign-in expired · refreshes on use")
+      tone = "warn"
     } else {
       meta = expiry
         ? copyText(`有效期至 ${expiry}`, `valid until ${expiry}`)
@@ -515,6 +544,7 @@ function marvisView(text, state, models, selectedIds, quotas) {
       key: account.id,
       label: accountVisibleLabel(account),
       meta,
+      ...(tone === undefined ? {} : { tone }),
       ...(account.needsLogin ? {} : {
         usage: quotaUsageText(quotas?.get(account.id)),
         ...(quotaUsedPercent(quotas?.get(account.id)) === undefined ? {} : { usagePercent: quotaUsedPercent(quotas?.get(account.id)) }),
@@ -562,6 +592,7 @@ function marvisView(text, state, models, selectedIds, quotas) {
 
   const allExpired = usable.length === 0
   const allSignedOut = accounts.every((account) => account.needsLogin)
+  const anyRisk = accounts.some((account) => account.riskBlocked)
   const anyQuota = accounts.some((account) =>
     Number(account.quotaExhaustedUntil ?? 0) > now || (quotas?.get(account.id)?.data?.available ?? 1) <= 0)
   const anyRate = accounts.some((account) => Number(account.rateLimitedUntil ?? 0) > now)
@@ -570,11 +601,13 @@ function marvisView(text, state, models, selectedIds, quotas) {
     status: allExpired
       ? allSignedOut
         ? text.expired
-        : anyQuota
-          ? copyText("账号额度已用尽，等待重置", "Account quota exhausted; waiting for reset")
-          : anyRate
-            ? copyText("账号请求频繁，稍后会自动恢复", "Accounts rate limited; retrying after cooldown")
-            : copyText("暂时没有可用账号", "No account is currently available")
+        : anyRisk
+          ? copyText("账号被上游风控拦截，等待冷却", "Accounts blocked by upstream risk control; waiting for cooldown")
+          : anyQuota
+            ? copyText("账号额度已用尽，等待重置", "Account quota exhausted; waiting for reset")
+            : anyRate
+              ? copyText("账号请求频繁，稍后会自动恢复", "Accounts rate limited; retrying after cooldown")
+              : copyText("暂时没有可用账号", "No account is currently available")
       : copyText(`已登录 ${accounts.length} 个账号`, `${accounts.length} accounts`),
     badge: allExpired ? (allSignedOut ? text.badgeExpired : copyText("暂不可用", "Unavailable")) : text.badgeConnected,
     ...(state.error ? { error: String(state.error).slice(0, 800) } : {}),
@@ -594,8 +627,12 @@ function isAuthFailure(message) {
   return /sign_in_expired|登录态过期|未登录|\b401\b|unauthorized|invalid.?token|access.?token.*(?:expired|invalid)/i.test(message)
 }
 
+function isRiskFailure(message) {
+  return /4100404|risk_blocked|风控拦截/i.test(message)
+}
+
 function isFailoverFailure(message) {
-  if (/4100404|risk_blocked|风控拦截/.test(message)) return false
+  if (isRiskFailure(message)) return false
   if (/content_filtered|非法请求|model_unavailable|模型.*不可用|4130001|context_length|maximum context|invalid_request|invalid_image|unsupported|header_unavailable/i.test(message)) return false
   return isAuthFailure(message) || /\b429\b|rate.?limit|too many requests|quota|额度|overloaded|\b50[0234]\b|timeout|timed out|ECONN|ENOTFOUND|fetch failed/i.test(message)
 }
@@ -682,6 +719,7 @@ export function apply(ctx, config) {
       loginType: String(item.loginType ?? "1"),
       expiresAt: Number(item.expiresAt ?? 0),
       needsLogin: Boolean(item.needsLogin),
+      riskBlocked: Boolean(item.riskBlocked || Number(item.riskBlockedUntil ?? 0) > Date.now()),
       rateLimitedUntil: Number(item.rateLimitedUntil ?? 0),
       quotaExhaustedUntil: Number(item.quotaExhaustedUntil ?? 0),
     }))
@@ -736,6 +774,7 @@ export function apply(ctx, config) {
   function isUsableAccount(account) {
     if (!account?.id || !account.accessToken || account.needsLogin) return false
     const now = Date.now()
+    if (account.riskBlocked) return false
     if (Number(account.rateLimitedUntil ?? 0) > now) return false
     if (Number(account.quotaExhaustedUntil ?? 0) > now) return false
     const wallet = quotas.get(account.id)?.data
@@ -749,12 +788,15 @@ export function apply(ctx, config) {
       "MISSING_CREDENTIAL",
     )
     const now = Date.now()
+    const risk = accounts.some((account) => account.riskBlocked)
     const quota = accounts.some((account) =>
       Number(account.quotaExhaustedUntil ?? 0) > now || (quotas.get(account.id)?.data?.available ?? 1) <= 0)
     const rate = accounts.some((account) => Number(account.rateLimitedUntil ?? 0) > now)
     const login = accounts.some((account) => account.needsLogin)
-    const code = quota ? "QUOTA" : rate ? "RATE_LIMIT" : login ? "AUTH" : "MISSING_CREDENTIAL"
-    const reason = quota
+    const code = risk ? "PI_AI_ERROR" : quota ? "QUOTA" : rate ? "RATE_LIMIT" : login ? "AUTH" : "MISSING_CREDENTIAL"
+    const reason = risk
+      ? "账号被上游风控拦截，请先停用并等待冷却，不要连续重试"
+      : quota
       ? "账号额度已用完或到达上限，请等待重置"
       : rate
         ? "账号请求过于频繁，正在冷却"
@@ -834,6 +876,40 @@ export function apply(ctx, config) {
     })
   }
 
+  async function markRiskBlocked(accountId, message, expectedAccessToken) {
+    await storageReady
+    await ctx.credentials.modifyRecord(ACCOUNTS_KEY, async (current) => {
+      const accounts = accountsOf(current).map((item) => ({ ...item }))
+      const index = accounts.findIndex((item) => item.id === accountId)
+      if (index < 0) return undefined
+      const currentAccount = accounts[index]
+      if (expectedAccessToken && currentAccount.accessToken !== expectedAccessToken) return undefined
+      accounts[index] = {
+        ...currentAccount,
+        riskBlocked: true,
+        riskBlockedUntil: 0,
+        lastError: String(message).slice(0, 800),
+      }
+      return accountsGrant(accounts)
+    })
+  }
+
+  async function clearRiskBlocked(accountId) {
+    await storageReady
+    await ctx.credentials.modifyRecord(ACCOUNTS_KEY, async (current) => {
+      const accounts = accountsOf(current).map((item) => ({ ...item }))
+      const index = accounts.findIndex((item) => item.id === accountId)
+      if (index < 0) return undefined
+      accounts[index] = {
+        ...accounts[index],
+        riskBlocked: false,
+        riskBlockedUntil: 0,
+        lastError: undefined,
+      }
+      return accountsGrant(accounts)
+    })
+  }
+
   async function markQuotaExhausted(accountId, message, expectedAccessToken) {
     await storageReady
     const until = nextMarvisResetAt()
@@ -888,6 +964,10 @@ export function apply(ctx, config) {
   }
 
   async function noteAccountFailure(account, message, error) {
+    if (isRiskFailure(message)) {
+      await markRiskBlocked(account.id, message, account.accessToken).catch(() => {})
+      return "risk"
+    }
     if (error?.signIn === "expired" || isAuthFailure(message)) {
       await markNeedsLogin(account.id, message, account.accessToken).catch(() => {})
       return "expired"
@@ -1117,6 +1197,8 @@ export function apply(ctx, config) {
         id: accountId,
         addedAt: existing?.addedAt ?? Date.now(),
         needsLogin: false,
+        riskBlocked: false,
+        riskBlockedUntil: 0,
         lastError: undefined,
       }
       if (existingIndex >= 0) accounts[existingIndex] = next
@@ -1226,6 +1308,15 @@ export function apply(ctx, config) {
         startOperation(`remove:${input.account}`)
         return
       }
+      if (actionId === "clear-risk") {
+        if (!input.account) throw new Error("缺少要解除风控的账号")
+        if (!(state.account?.accounts ?? []).some((item) => item.id === input.account)) {
+          throw new Error("没有找到该腾讯 Marvis 账号")
+        }
+        await clearRiskBlocked(input.account)
+        await loadAccount()
+        return
+      }
       if (actionId === "connect-qq" || actionId === "connect-wechat" || actionId === "disconnect-all") {
         startOperation(actionId)
         return
@@ -1253,6 +1344,7 @@ export const __testing = Object.freeze({
   accountsGrant,
   isFailoverFailure,
   isAuthFailure,
+  isRiskFailure,
   isQuotaFailure,
   isRateLimitFailure,
   quotaUsageText,

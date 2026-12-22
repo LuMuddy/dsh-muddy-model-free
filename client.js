@@ -42,6 +42,8 @@ window.__ModuleLoader__.load({
 .dsh-muddy-account-main { min-width:0; flex:1; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .dsh-muddy-account-text { font-size:13px; line-height:20px; overflow-wrap:anywhere; }
 .dsh-muddy-account-meta { color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+.dsh-muddy-account-meta.error { color:var(--dsw-alias-state-error-primary); }
+.dsh-muddy-account-meta.warn { color:var(--dsw-alias-state-warn-primary); }
 .dsh-muddy-account-usage { flex-basis:100%; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .dsh-muddy-usage-summary { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .dsh-muddy-usage-summary-block { display:flex; flex-direction:column; gap:6px; }
@@ -252,7 +254,7 @@ window.__ModuleLoader__.load({
               h("div", { className: "dsh-muddy-account-main" },
                 h("span", { className: "dsh-muddy-account-text" }, textOf(account.label, ctx)),
                 account.badge !== undefined && h("span", { className: badgeClass("connected") }, textOf(account.badge, ctx)),
-                account.meta !== undefined && h("span", { className: "dsh-muddy-account-meta" }, textOf(account.meta, ctx)),
+                account.meta !== undefined && h("span", { className: `dsh-muddy-account-meta${account.tone ? ` ${account.tone}` : ""}` }, textOf(account.meta, ctx)),
                 account.usagePercent !== undefined && h(ProgressBar, { percent: account.usagePercent, label: `${textOf(account.label, ctx)} 用量进度` }),
                 account.usage !== undefined && h("span", { className: "dsh-muddy-account-usage" }, textOf(account.usage, ctx)),
               ),

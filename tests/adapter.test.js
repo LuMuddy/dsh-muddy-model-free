@@ -255,6 +255,8 @@ test("a request without a Marvis login fails as MISSING_CREDENTIAL", async () =>
 
 test("account failure classification keeps content filters out of failover", () => {
   assert.equal(__testing.isAuthFailure("401 sign_in_expired 登录态过期"), true)
+  assert.equal(__testing.isRiskFailure("4100404 risk_blocked 风控拦截"), true)
+  assert.equal(__testing.isRiskFailure("429 rate limit"), false)
   assert.equal(__testing.isFailoverFailure("429 rate limit"), true)
   assert.equal(__testing.isFailoverFailure("403 content_filtered 非法请求"), false)
   assert.equal(__testing.isFailoverFailure("4100404 risk_blocked 风控拦截"), false)
@@ -302,7 +304,9 @@ test("marvisView renders an account list rather than a single-account flag", () 
   assert.equal(view.detail, undefined)
   assert.equal(view.accounts[0].label.zh, "QQ·甲")
   assert.match(view.accounts[0].meta.zh, /有效期至/)
+  assert.equal(view.accounts[0].tone, undefined)
   assert.equal(view.accounts[1].meta.zh, "登录已过期，需要重新登录")
+  assert.equal(view.accounts[1].tone, "error")
   assert.equal(view.actions.some((action) => action.id === "disconnect-all"), true)
 })
 
@@ -350,6 +354,7 @@ test("account state labels cover rate limit, quota cap, and expiration", () => {
         { id: "r", nickname: "r", loginType: "1", expiresAt: now + 60_000, needsLogin: false, rateLimitedUntil: now + 60_000, quotaExhaustedUntil: 0 },
         { id: "q", nickname: "q", loginType: "1", expiresAt: now + 60_000, needsLogin: false, rateLimitedUntil: 0, quotaExhaustedUntil: now + 60_000 },
         { id: "e", nickname: "e", loginType: "1", expiresAt: now - 1, needsLogin: true, rateLimitedUntil: 0, quotaExhaustedUntil: 0 },
+        { id: "w", nickname: "w", loginType: "1", expiresAt: now + 60_000, needsLogin: false, riskBlocked: true, rateLimitedUntil: 0, quotaExhaustedUntil: 0 },
       ],
     },
     operation: undefined,
@@ -358,8 +363,30 @@ test("account state labels cover rate limit, quota cap, and expiration", () => {
   assert.match(view.accounts[0].meta.zh, /请求频繁/)
   assert.match(view.accounts[1].meta.zh, /额度已用尽/)
   assert.match(view.accounts[2].meta.zh, /登录已过期/)
+  assert.match(view.accounts[3].meta.zh, /风控拦截/)
+  assert.equal(view.accounts[3].tone, "error")
+  assert.equal(view.status.zh, "账号被上游风控拦截，等待冷却")
   assert.equal(view.modelConfig, undefined)
   assert.equal(view.phase, "disconnected")
+})
+
+test("a risk-blocked account is shown in red and is not offered to the model picker", () => {
+  const text = __testing.createMarvisUi()
+  const now = Date.now()
+  const view = __testing.marvisView(text, {
+    account: {
+      accounts: [
+        { id: "w", nickname: "w", loginType: "1", expiresAt: now + 60_000, needsLogin: false, riskBlocked: true },
+      ],
+    },
+    operation: undefined,
+    error: undefined,
+  }, [], [])
+  assert.equal(view.phase, "disconnected")
+  assert.match(view.status.zh, /风控拦截/)
+  assert.match(view.accounts[0].meta.zh, /风控拦截/)
+  assert.equal(view.accounts[0].tone, "error")
+  assert.equal(view.modelConfig, undefined)
 })
 
 test("the wallet populates account and group usage in the provider view", async () => {
