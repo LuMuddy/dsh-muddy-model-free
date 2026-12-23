@@ -66,6 +66,7 @@ const DEFAULT_COMPAT = Object.freeze({
 
 const STATIC_MODELS = Object.values(staticModels())
 const STATIC_MODELS_BY_ID = new Map(STATIC_MODELS.map((model) => [model.id, model]))
+const STATIC_CHAT_MODELS = STATIC_MODELS.filter((model) => model.modalities?.output?.includes("text"))
 const pendingDevices = createDeviceRegistry({ ttlMs: 10 * 60_000 })
 
 
@@ -114,7 +115,7 @@ function thinkingMap(raw, base) {
 function modelsFromProfile(source) {
   const configured = Array.isArray(source?.models) && source.models.length > 0
     ? source.models
-    : STATIC_MODELS.map((model) => ({
+    : STATIC_CHAT_MODELS.map((model) => ({
       id: model.id,
       name: model.name,
       contextWindow: model.limit.context,
@@ -1132,17 +1133,16 @@ export function apply(ctx, config) {
     return { ...resolved, reasoning: { ...resolved.reasoning, defaultEffort: effort } }
   }
 
-  const directoryEntry = {
+  ctx.llm.registerAdapter([PROVIDER], adapter)
+  ctx.llm.registerConfigurableProviders([{
     provider: PROVIDER,
-    displayName: DISPLAY_NAME,
+    displayName: "免费模型",
     settingsNs,
     settingsPath: ["providers", PROVIDER],
     declared: true,
     defaultBaseURL: BASE_V1,
     nativeAuth: { env: [], oauth: true },
-  }
-  ctx.llm.registerAdapter([PROVIDER], adapter)
-  ctx.llm.registerConfigurableProviders([directoryEntry])
+  }])
 
   ctx.inject(["settings"], (child) => {
     child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))

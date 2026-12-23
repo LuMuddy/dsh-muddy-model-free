@@ -8,6 +8,9 @@ redistribution terms with the upstream author before publishing a package.
 
 The icon comes from the same package's `magpie.icon` artwork.
 
+The WorkBuddy auth and request implementation under `src/workbuddy-auth/`
+comes from `@magpie-community/opencode-workbuddy-auth` 0.2.82 (MIT).
+
 The DSH adapter follows integration patterns from
 [`@axiaohungry/dsh-llm-workbuddy`](https://github.com/Axiaohungry/dsh-llm-workbuddy)
 (MIT), including registering a custom `PiAiAdapter` provider with a

@@ -118,6 +118,7 @@ test("the generic provider hub exposes the Marvis group without models before lo
 
   assert.deepEqual(state.routes, ["marvis"])
   assert.equal(state.directory[0].provider, "marvis")
+  assert.equal(state.directory[0].displayName, "免费模型")
   assert.equal(state.directory[0].settingsNs, "dsh-muddy-model-free")
 
   const response = await request(state, "/dsh-muddy-model-free/api/state")

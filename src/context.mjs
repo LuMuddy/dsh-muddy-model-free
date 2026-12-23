@@ -99,7 +99,14 @@ const TABLE = [
   ["computer-auto", "computer-auto", 200_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["browser-auto", "browser-auto", 200_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
   ["app-auto", "app-auto", 200_000, { reasoning: true, tools: true, vision: true, efforts: ["low", "high", "max"] }],
+  // ── 文生图（走 A2A vedas.image，不是对话模型）───────────────────
+  //    slot 只是占位，上游文生图接口不认模型名。
+  //    output 只声明 image（staticModels/providerModels），magpie 才会把它收进「图像生成」。
+  ["marvis-image", "marvis-image", 8192, { imageOutput: true }],
 ]
+
+/** 图像生成模型的槽位名 */
+export const IMAGE_SLOT = "marvis-image"
 
 /** 槽位名 → 卡片/路由上显示的名字。现在显示名就是槽位名，不再有别名层。 */
 export const DISPLAY_BY_SLOT = Object.freeze(
@@ -203,7 +210,7 @@ export function staticModels() {
       attachment: Boolean(cap.vision),
       modalities: {
         input: cap.vision ? ["text", "image"] : ["text"],
-        output: ["text"],
+        output: cap.imageOutput ? ["image"] : ["text"],
       },
       tool_call: Boolean(cap.tools),
       reasoning: Boolean(cap.reasoning),
@@ -247,7 +254,8 @@ export function providerModels() {
           video: false,
           pdf: false,
         },
-        output: { text: true },
+        // 纯生图模型要写 text:false —— magpie 据此把它识别成「图像生成」模型
+        output: cap.imageOutput ? { text: false, image: true } : { text: true },
       },
       ...(cap.reasoning && cap.efforts ? { variants: variantsOf(cap.efforts) } : {}),
       limit: { context, output: DEFAULT_OUTPUT },

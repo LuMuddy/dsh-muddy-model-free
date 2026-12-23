@@ -2,7 +2,7 @@
 
 把「免费模型账号」按运营商分组接进 DeepSeek Harness（DSH）的个人插件。当前已接入腾讯 Marvis、WorkBuddy、WorkBuddy AI 三个分组，支持多账号登录、按会话固定账号、失败自动切号、令牌用量和账号状态管理。多账号视图、设置页和凭据存储为通用运营商框架，后续运营商按同一接口接入即可。
 
-**WorkBuddy** 和 **WorkBuddy AI** 两个分组支持浏览器登录、使用 WorkBuddy 桌面版登录，也会从 magpie 的 `plugin-auth.json` 导入已登录的 `workbuddy` / `workbuddy-ai` 账号（写入 `dsh-muddy-model-free/<provider>-accounts`），模型列表取 magpie 对应的 provider 配置，请求复用 `@magpie-community/opencode-workbuddy-auth` 的 loader。
+**WorkBuddy** 和 **WorkBuddy AI** 两个分组支持浏览器登录、使用 WorkBuddy 桌面版登录，也会从 magpie 的 `plugin-auth.json` 导入已登录的 `workbuddy` / `workbuddy-ai` 账号（写入 `dsh-muddy-model-free/<provider>-accounts`），模型列表取 magpie 对应的 provider 配置，请求复用内置的 WorkBuddy auth loader（`src/workbuddy-auth/`）。
 
 设置页只展示用户需要的状态、用量和操作，不展示后台路由或浏览器实现细节。
 
